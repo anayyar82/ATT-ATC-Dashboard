@@ -1,0 +1,97 @@
+{
+  "version": 2,
+  "config": {
+    "sample_questions": [
+      {
+        "id": "a1b2c3d4e5f600000000000000000001",
+        "question": ["Which datasets are critical and need immediate action?"]
+      },
+      {
+        "id": "a1b2c3d4e5f600000000000000000002",
+        "question": ["Summarize ETL pass rate by project"]
+      },
+      {
+        "id": "a1b2c3d4e5f600000000000000000003",
+        "question": ["What are the top 5 datasets by failed test days?"]
+      },
+      {
+        "id": "a1b2c3d4e5f600000000000000000004",
+        "question": ["Which teams own the most at-risk datasets?"]
+      },
+      {
+        "id": "a1b2c3d4e5f600000000000000000005",
+        "question": ["How many datasets lack ARC test coverage?"]
+      }
+    ]
+  },
+  "data_sources": {
+    "tables": [
+      {
+        "identifier": "users.ankur_nayyar.v_dataset_quality_dashboard",
+        "description": [
+          "AT&T ATC leadership view of dataset quality — ETL/ARC test status, health buckets, risk priority, ownership, and leadership insights per dataset."
+        ],
+        "column_configs": [
+          {"column_name": "arc_latest_status", "enable_format_assistance": true, "enable_entity_matching": true},
+          {"column_name": "etl_latest_status", "enable_format_assistance": true, "enable_entity_matching": true},
+          {"column_name": "overall_health_bucket", "enable_format_assistance": true, "enable_entity_matching": true},
+          {"column_name": "ownership", "enable_format_assistance": true, "enable_entity_matching": true},
+          {"column_name": "project_name", "enable_format_assistance": true, "enable_entity_matching": true},
+          {"column_name": "risk_priority", "enable_format_assistance": true, "enable_entity_matching": true},
+          {"column_name": "test_coverage_type", "enable_format_assistance": true, "enable_entity_matching": true}
+        ]
+      }
+    ]
+  },
+  "instructions": {
+    "text_instructions": [
+      {
+        "id": "01f0b37c378e1c9100000000000000a1",
+        "content": [
+          "You are the ATC Data Quality leadership assistant. Answer questions about ETL and ARC test health, risk, and ownership.",
+          "Critical datasets have FAILED ETL or FAILED ARC status, or is_critical = 1.",
+          "At-risk datasets have is_at_risk = 1. Healthy datasets have overall_health_bucket = 'Healthy'.",
+          "When asked about pass rate, use etl_pass_rate_pct or count etl_is_passed.",
+          "ARC coverage means test_coverage_type includes ARC or has_arc_coverage = 1.",
+          "Default to listing project_name, dataset_name, ownership, and leadership_insight for action-oriented questions.",
+          "Never SELECT * — always name columns explicitly."
+        ]
+      }
+    ],
+    "example_question_sqls": [
+      {
+        "id": "01f0821116d912db00000000000000b1",
+        "question": ["Which datasets are critical and need immediate action?"],
+        "sql": [
+          "SELECT project_name, dataset_name, etl_latest_status, arc_latest_status, ownership, leadership_insight\n",
+          "FROM users.ankur_nayyar.v_dataset_quality_dashboard\n",
+          "WHERE is_critical = 1\n",
+          "ORDER BY etl_failed_days DESC"
+        ]
+      },
+      {
+        "id": "01f099751a3a1df300000000000000b2",
+        "question": ["Summarize ETL pass rate by project"],
+        "sql": [
+          "SELECT project_name,\n",
+          "  COUNT(*) AS datasets,\n",
+          "  ROUND(AVG(etl_pass_rate_pct), 1) AS avg_etl_pass_pct,\n",
+          "  SUM(is_critical) AS critical_count\n",
+          "FROM users.ankur_nayyar.v_dataset_quality_dashboard\n",
+          "GROUP BY project_name\n",
+          "ORDER BY critical_count DESC, avg_etl_pass_pct ASC"
+        ]
+      },
+      {
+        "id": "01f099751a3a1df300000000000000b3",
+        "question": ["What are the top 5 datasets by failed test days?"],
+        "sql": [
+          "SELECT project_name, dataset_name, etl_failed_days, ownership, leadership_insight\n",
+          "FROM users.ankur_nayyar.v_dataset_quality_dashboard\n",
+          "ORDER BY etl_failed_days DESC\n",
+          "LIMIT 5"
+        ]
+      }
+    ]
+  }
+}

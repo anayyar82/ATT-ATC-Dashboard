@@ -1,0 +1,21 @@
+# Rendered by deploy_app.py — do not edit app.yaml directly.
+command:
+  - python
+  - start.py
+env:
+  - name: STREAMLIT_GATHER_USAGE_STATS
+    value: "false"
+  - name: DATABRICKS_WAREHOUSE_ID
+    value: "{{warehouse_id}}"
+  - name: ATC_WAREHOUSE_ID
+    value: "{{warehouse_id}}"
+  - name: ATC_CATALOG
+    value: "{{catalog}}"
+  - name: ATC_SCHEMA
+    value: "{{schema}}"
+  - name: ATC_DASHBOARD_URL
+    value: "{{dashboard_url}}"
+  - name: ATC_GENIE_SPACE_ID
+    value: "{{genie_space_id}}"
+  - name: DATABRICKS_HOST
+    value: "{{host}}"

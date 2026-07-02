@@ -1,0 +1,10 @@
+-- =============================================================================
+-- DEPRECATED: Use config-based deployment instead.
+--
+--   python3 deploy.py --env <env> --render-only
+--
+-- Rendered SQL is written to:
+--   .generated/<env>_setup_all_in_one.sql
+--
+-- See docs/DEPLOYMENT.md for full instructions.
+-- =============================================================================

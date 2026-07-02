@@ -1,0 +1,51 @@
+{
+  "environment": "CHANGE_ME",
+  "databricks": {
+    "profile": "CHANGE_ME",
+    "host": "https://YOUR-WORKSPACE.cloud.databricks.com",
+    "workspace_id": "YOUR_WORKSPACE_ID",
+    "warehouse_id": "YOUR_SQL_WAREHOUSE_ID"
+  },
+  "unity_catalog": {
+    "catalog": "YOUR_CATALOG",
+    "schema": "YOUR_SCHEMA"
+  },
+  "dashboard": {
+    "name": "ATC Data Quality — Leadership Dashboard",
+    "parent_path": "/Workspace/Users/YOUR_EMAIL@company.com/ATC-Dashboard",
+    "embed_credentials": true,
+    "dashboard_id": ""
+  },
+  "objects": {
+    "table": "dataset_quality_metrics",
+    "views": {
+      "dashboard": "v_dataset_quality_dashboard",
+      "executive_summary": "v_leadership_executive_summary",
+      "project_health": "v_leadership_project_health",
+      "risk_register": "v_leadership_risk_register",
+      "status_distribution": "v_leadership_status_distribution",
+      "use_case_progress": "v_leadership_use_case_progress",
+      "migration_funnel": "v_leadership_migration_funnel",
+      "rid_journey": "v_leadership_rid_journey",
+      "alert_digest": "v_leadership_alert_digest"
+    }
+  },
+  "alerts": {
+    "recipient": "YOUR_EMAIL@company.com",
+    "parent_path": "/Workspace/Users/YOUR_EMAIL@company.com/ATC-Dashboard",
+    "schedule": {
+      "quartz_cron_schedule": "0 0 8 * * ?",
+      "timezone_id": "America/Los_Angeles",
+      "pause_status": "UNPAUSED"
+    },
+    "ids": {}
+  },
+  "app": {
+    "name": "atc-quality-leadership",
+    "resource_key": "atc_leadership_app",
+    "description": "ATC Data Quality Leadership Streamlit app"
+  },
+  "genie": {
+    "space_id": ""
+  }
+}

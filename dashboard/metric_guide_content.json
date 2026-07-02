@@ -1,0 +1,210 @@
+{
+  "glossary": [
+    {
+      "section": "Executive KPI",
+      "metric": "Total Datasets",
+      "definition": "Count of data products in the filtered portfolio (one row per dataset)."
+    },
+    {
+      "section": "Executive KPI",
+      "metric": "ETL Pass Rate",
+      "definition": "Percentage of datasets whose latest ETL quality test is PASSED."
+    },
+    {
+      "section": "Executive KPI",
+      "metric": "Critical Datasets",
+      "definition": "Datasets with FAILED ETL or FAILED ARC — immediate leadership escalation."
+    },
+    {
+      "section": "Executive KPI",
+      "metric": "Healthy Datasets",
+      "definition": "Datasets on track: PASSED ETL and PASSED ARC (or ETL-only with no ARC failure)."
+    },
+    {
+      "section": "Executive KPI",
+      "metric": "Needs Attention",
+      "definition": "Datasets with WARNING on ETL or ARC — investigate before the next failure."
+    },
+    {
+      "section": "Executive KPI",
+      "metric": "Stale Tests (>7 days)",
+      "definition": "No ETL test run in the last 7 days — indicates a monitoring coverage gap."
+    },
+    {
+      "section": "Risk KPI",
+      "metric": "Datasets At Risk",
+      "definition": "Count of datasets flagged critical, warning, or stale in the risk register."
+    },
+    {
+      "section": "Risk KPI",
+      "metric": "P1 Critical Items",
+      "definition": "Same as Critical health bucket — see Risk Register for remediation guidance."
+    },
+    {
+      "section": "Risk KPI",
+      "metric": "Total Failed Test Days",
+      "definition": "Portfolio-wide sum of ETL failed test days within the filtered scope."
+    },
+    {
+      "section": "Health Status",
+      "metric": "Critical",
+      "definition": "Hard failure on ETL or ARC. Triggers CRITICAL email alerts."
+    },
+    {
+      "section": "Health Status",
+      "metric": "Needs Attention",
+      "definition": "WARNING on ETL or ARC, or quality drift without a hard failure yet."
+    },
+    {
+      "section": "Health Status",
+      "metric": "Healthy",
+      "definition": "Target operating state — tests passing and no open quality issues."
+    },
+    {
+      "section": "Risk Priority",
+      "metric": "P1 — Critical",
+      "definition": "ETL or ARC hard failure. Address within 24 hours."
+    },
+    {
+      "section": "Risk Priority",
+      "metric": "P2 — Warning",
+      "definition": "WARNING status on either test layer. Review root cause this week."
+    },
+    {
+      "section": "Risk Priority",
+      "metric": "P3 — Stale",
+      "definition": "No ETL test in 7+ days. Restore monitoring coverage."
+    },
+    {
+      "section": "Risk Priority",
+      "metric": "P4 — Watch",
+      "definition": "On radar but not yet actionable. Monitor on next review cycle."
+    },
+    {
+      "section": "Test Layer",
+      "metric": "ETL",
+      "definition": "Ingestion and pipeline quality tests on source loads (row counts, schema, freshness)."
+    },
+    {
+      "section": "Test Layer",
+      "metric": "ARC",
+      "definition": "Downstream acceptance and reconciliation tests on curated outputs."
+    },
+    {
+      "section": "Test Layer",
+      "metric": "ETL Only coverage",
+      "definition": "ARC not yet implemented for this dataset — expansion recommended."
+    },
+    {
+      "section": "Test Layer",
+      "metric": "ETL + ARC coverage",
+      "definition": "Full test coverage across ingestion and downstream validation."
+    },
+    {
+      "section": "Rate Metric",
+      "metric": "ETL Pass %",
+      "definition": "Passed ETL test days divided by total ETL test days in the measurement window."
+    },
+    {
+      "section": "Rate Metric",
+      "metric": "ARC Pass %",
+      "definition": "Passed ARC test days divided by total ARC test days (when ARC applies)."
+    },
+    {
+      "section": "Rate Metric",
+      "metric": "ETL Failed Days",
+      "definition": "Cumulative count of days with a FAILED ETL test — chronic pain indicator."
+    },
+    {
+      "section": "Rate Metric",
+      "metric": "ETL Consecutive Pass Days",
+      "definition": "Current streak of consecutive ETL pass days — stability signal."
+    },
+    {
+      "section": "Table Column",
+      "metric": "Dataset RID",
+      "definition": "Unique resource identifier (RID) for the dataset in the ATC data catalog."
+    },
+    {
+      "section": "Table Column",
+      "metric": "Databricks Table",
+      "definition": "Fully qualified Unity Catalog table name (catalog.schema.table) backing this dataset."
+    },
+    {
+      "section": "Table Column",
+      "metric": "Dataset Path",
+      "definition": "Storage path or URI where the dataset files reside (e.g. cloud storage location)."
+    },
+    {
+      "section": "Table Column",
+      "metric": "Project",
+      "definition": "Innovation Lab source or transformation project name."
+    },
+    {
+      "section": "Table Column",
+      "metric": "Type",
+      "definition": "Data Source (ingestion) vs Transformation (curated output)."
+    },
+    {
+      "section": "Table Column",
+      "metric": "Dataset",
+      "definition": "Logical dataset or table name under the project."
+    },
+    {
+      "section": "Table Column",
+      "metric": "Ownership",
+      "definition": "Team accountable for the dataset pipeline."
+    },
+    {
+      "section": "Table Column",
+      "metric": "Leadership Insight",
+      "definition": "Plain-language explanation of why a row matters and the recommended next step. Also included in email alerts."
+    },
+    {
+      "section": "Chart",
+      "metric": "ETL Status Mix",
+      "definition": "Distribution of latest ETL outcomes. Hover segments for counts and average pass rate."
+    },
+    {
+      "section": "Chart",
+      "metric": "ARC Status Mix",
+      "definition": "Downstream ARC validation outcomes. 'Not Tested' indicates ETL-only coverage."
+    },
+    {
+      "section": "Chart",
+      "metric": "Health by Project",
+      "definition": "Stacked view of Critical, Needs Attention, and Healthy datasets per project."
+    },
+    {
+      "section": "Chart",
+      "metric": "Failed Days Trend",
+      "definition": "Cumulative ETL failed days by project — highlights chronic quality pain."
+    },
+    {
+      "section": "Alerts",
+      "metric": "CRITICAL email",
+      "definition": "Daily digest of datasets in Critical health with leadership insights and dashboard link."
+    },
+    {
+      "section": "Alerts",
+      "metric": "WARNING email",
+      "definition": "Daily digest of datasets needing attention before they fail."
+    },
+    {
+      "section": "Alerts",
+      "metric": "SUCCESS email",
+      "definition": "Daily digest of healthy datasets — positive reinforcement for on-track teams."
+    }
+  ],
+  "sectionOrder": [
+    "Executive KPI",
+    "Risk KPI",
+    "Health Status",
+    "Risk Priority",
+    "Test Layer",
+    "Rate Metric",
+    "Table Column",
+    "Chart",
+    "Alerts"
+  ]
+}

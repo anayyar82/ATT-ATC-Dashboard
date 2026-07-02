@@ -1,0 +1,2439 @@
+{
+  "datasets": [
+    {
+      "name": "quality_details",
+      "displayName": "Dataset Quality Details",
+      "queryLines": [
+        "SELECT ",
+        "  *, ",
+        "  COALESCE(arc_latest_status, 'Not Tested') AS arc_status_label ",
+        "FROM {{catalog}}.{{schema}}.v_dataset_quality_dashboard"
+      ]
+    },
+    {
+      "name": "metric_glossary",
+      "displayName": "Metric Glossary",
+      "queryLines": [
+        "SELECT section, metric, definition FROM VALUES",
+        "  ('Executive KPI', 'Critical Datasets', 'Datasets with FAILED ETL or FAILED ARC \u2014 immediate leadership escalation.'),",
+        "  ('Executive KPI', 'ETL Pass Rate', 'Percentage of datasets whose latest ETL quality test is PASSED.'),",
+        "  ('Executive KPI', 'Healthy Datasets', 'Datasets on track: PASSED ETL and PASSED ARC (or ETL-only with no ARC failure).'),",
+        "  ('Executive KPI', 'Needs Attention', 'Datasets with WARNING on ETL or ARC \u2014 investigate before the next failure.'),",
+        "  ('Executive KPI', 'Stale Tests (>7 days)', 'No ETL test run in the last 7 days \u2014 indicates a monitoring coverage gap.'),",
+        "  ('Executive KPI', 'Total Datasets', 'Count of data products in the filtered portfolio (one row per dataset).'),",
+        "  ('Risk KPI', 'Datasets At Risk', 'Count of datasets flagged critical, warning, or stale in the risk register.'),",
+        "  ('Risk KPI', 'P1 Critical Items', 'Same as Critical health bucket \u2014 see Risk Register for remediation guidance.'),",
+        "  ('Risk KPI', 'Total Failed Test Days', 'Portfolio-wide sum of ETL failed test days within the filtered scope.'),",
+        "  ('Health Status', 'Critical', 'Hard failure on ETL or ARC. Triggers CRITICAL email alerts.'),",
+        "  ('Health Status', 'Healthy', 'Target operating state \u2014 tests passing and no open quality issues.'),",
+        "  ('Health Status', 'Needs Attention', 'WARNING on ETL or ARC, or quality drift without a hard failure yet.'),",
+        "  ('Risk Priority', 'P1 \u2014 Critical', 'ETL or ARC hard failure. Address within 24 hours.'),",
+        "  ('Risk Priority', 'P2 \u2014 Warning', 'WARNING status on either test layer. Review root cause this week.'),",
+        "  ('Risk Priority', 'P3 \u2014 Stale', 'No ETL test in 7+ days. Restore monitoring coverage.'),",
+        "  ('Risk Priority', 'P4 \u2014 Watch', 'On radar but not yet actionable. Monitor on next review cycle.'),",
+        "  ('Test Layer', 'ARC', 'Downstream acceptance and reconciliation tests on curated outputs.'),",
+        "  ('Test Layer', 'ETL', 'Ingestion and pipeline quality tests on source loads (row counts, schema, freshness).'),",
+        "  ('Test Layer', 'ETL + ARC coverage', 'Full test coverage across ingestion and downstream validation.'),",
+        "  ('Test Layer', 'ETL Only coverage', 'ARC not yet implemented for this dataset \u2014 expansion recommended.'),",
+        "  ('Rate Metric', 'ARC Pass %', 'Passed ARC test days divided by total ARC test days (when ARC applies).'),",
+        "  ('Rate Metric', 'ETL Consecutive Pass Days', 'Current streak of consecutive ETL pass days \u2014 stability signal.'),",
+        "  ('Rate Metric', 'ETL Failed Days', 'Cumulative count of days with a FAILED ETL test \u2014 chronic pain indicator.'),",
+        "  ('Rate Metric', 'ETL Pass %', 'Passed ETL test days divided by total ETL test days in the measurement window.'),",
+        "  ('Table Column', 'Databricks Table', 'Fully qualified Unity Catalog table name (catalog.schema.table) backing this dataset.'),",
+        "  ('Table Column', 'Dataset', 'Logical dataset or table name under the project.'),",
+        "  ('Table Column', 'Dataset Path', 'Storage path or URI where the dataset files reside (e.g. cloud storage location).'),",
+        "  ('Table Column', 'Dataset RID', 'Unique resource identifier (RID) for the dataset in the ATC data catalog.'),",
+        "  ('Table Column', 'Leadership Insight', 'Plain-language explanation of why a row matters and the recommended next step. Also included in email alerts.'),",
+        "  ('Table Column', 'Ownership', 'Team accountable for the dataset pipeline.'),",
+        "  ('Table Column', 'Project', 'Innovation Lab source or transformation project name.'),",
+        "  ('Table Column', 'Type', 'Data Source (ingestion) vs Transformation (curated output).'),",
+        "  ('Chart', 'ARC Status Mix', 'Downstream ARC validation outcomes. ''Not Tested'' indicates ETL-only coverage.'),",
+        "  ('Chart', 'ETL Status Mix', 'Distribution of latest ETL outcomes. Hover segments for counts and average pass rate.'),",
+        "  ('Chart', 'Failed Days Trend', 'Cumulative ETL failed days by project \u2014 highlights chronic quality pain.'),",
+        "  ('Chart', 'Health by Project', 'Stacked view of Critical, Needs Attention, and Healthy datasets per project.'),",
+        "  ('Alerts', 'CRITICAL email', 'Daily digest of datasets in Critical health with leadership insights and dashboard link.'),",
+        "  ('Alerts', 'SUCCESS email', 'Daily digest of healthy datasets \u2014 positive reinforcement for on-track teams.'),",
+        "  ('Alerts', 'WARNING email', 'Daily digest of datasets needing attention before they fail.'),",
+        "  ('Use Case', 'Validation Readiness %', 'Share of RIDs with ETL PASSED and ARC PASSED (or ETL-only).'),",
+        "  ('Use Case', 'Migration Progress %', 'Share of RIDs at Validated migration stage.'),",
+        "  ('Use Case', 'Migration Stage', 'Identified \u2192 Transformed \u2192 Ingested \u2192 Validation In Progress \u2192 Validated.'),",
+        "  ('Use Case', 'Use Case', 'Business program roll-up grouping Palantir projects and dataset RIDs.'),",
+        "  ('Table Column', 'Migration Wave', 'Cutover wave assignment (Wave 1, 2, 3).'),",
+        "  ('Table Column', 'Migration Status', 'Not Started, In Flight, Blocked, or Production Ready.'),",
+        "AS guide(section, metric, definition)",
+        "ORDER BY section, metric"
+      ]
+    },
+    {
+      "name": "use_case_progress",
+      "displayName": "Use Case Progress",
+      "queryLines": [
+        "SELECT * FROM {{catalog}}.{{schema}}.v_leadership_use_case_progress"
+      ]
+    },
+    {
+      "name": "migration_funnel",
+      "displayName": "Migration Stage Funnel",
+      "queryLines": [
+        "SELECT * FROM {{catalog}}.{{schema}}.v_leadership_migration_funnel ORDER BY stage_order"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "global-filters",
+      "displayName": "Filters",
+      "pageType": "PAGE_TYPE_GLOBAL_FILTERS",
+      "layout": [
+        {
+          "widget": {
+            "name": "filter_project",
+            "queries": [
+              {
+                "name": "ds_filter_project",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "project_name",
+                      "expression": "`project_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "project_name",
+                    "displayName": "Project",
+                    "queryName": "ds_filter_project"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Project"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_project_type",
+            "queries": [
+              {
+                "name": "ds_filter_project_type",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "project_type",
+                      "expression": "`project_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "project_type",
+                    "displayName": "Project Type",
+                    "queryName": "ds_filter_project_type"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Project Type"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_health_bucket",
+            "queries": [
+              {
+                "name": "ds_filter_health",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "overall_health_bucket",
+                      "expression": "`overall_health_bucket`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "overall_health_bucket",
+                    "displayName": "Health Bucket",
+                    "queryName": "ds_filter_health"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Health Bucket"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 2,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_etl_status",
+            "queries": [
+              {
+                "name": "ds_filter_etl",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "etl_latest_status",
+                      "expression": "`etl_latest_status`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "etl_latest_status",
+                    "displayName": "ETL Status",
+                    "queryName": "ds_filter_etl"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "ETL Status"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_coverage",
+            "queries": [
+              {
+                "name": "ds_filter_coverage",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "test_coverage_type",
+                      "expression": "`test_coverage_type`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "test_coverage_type",
+                    "displayName": "Test Coverage",
+                    "queryName": "ds_filter_coverage"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Test Coverage"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_use_case",
+            "queries": [
+              {
+                "name": "ds_filter_use_case",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "use_case_name",
+                      "expression": "`use_case_name`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "filter-multi-select",
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "use_case_name",
+                    "displayName": "Use Case",
+                    "queryName": "ds_filter_use_case"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Use Case"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 3,
+            "width": 2,
+            "height": 2
+          }
+        }
+      ]
+    },
+    {
+      "name": "executive-overview",
+      "displayName": "Executive Overview",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "exec-title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## ATC Data Quality \u2014 Leadership View"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "exec-subtitle",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Use global filters to scope portfolio KPIs, trends, and drill-downs across projects."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-total-datasets",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "count(dataset_rid)",
+                      "expression": "COUNT(`dataset_rid`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "count(dataset_rid)",
+                  "displayName": "Datasets"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Total Datasets",
+                "description": "Number of data products in the filtered portfolio. One row per dataset_rid."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-etl-pass-rate",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "avg(etl_is_passed)",
+                      "expression": "AVG(`etl_is_passed`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "avg(etl_is_passed)",
+                  "displayName": "ETL Pass Rate",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "ETL Pass Rate",
+                "description": "Share of datasets whose latest ETL status is PASSED. Formula: passed datasets / total datasets."
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-critical",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "sum(is_critical)",
+                      "expression": "SUM(`is_critical`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(is_critical)",
+                  "displayName": "Critical"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Critical Datasets",
+                "description": "Datasets with FAILED ETL or FAILED ARC \u2014 immediate leadership escalation."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-healthy",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "sum(is_healthy)",
+                      "expression": "SUM(`is_healthy`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(is_healthy)",
+                  "displayName": "Healthy"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Healthy Datasets",
+                "description": "Datasets passing ETL and ARC (or ETL-only with no ARC failure). Target operating state."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-needs-attention",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "sum(is_needs_attention)",
+                      "expression": "SUM(`is_needs_attention`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(is_needs_attention)",
+                  "displayName": "Needs Attention"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Needs Attention",
+                "description": "WARNING on ETL or ARC, or quality drift without hard failure yet."
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 5,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-stale-tests",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "sum(is_stale_test)",
+                      "expression": "SUM(`is_stale_test`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(is_stale_test)",
+                  "displayName": "Stale Tests"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Stale Tests (>7 days)",
+                "description": "No ETL test run in the last 7 days \u2014 monitoring gap risk."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 5,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "chart-etl-status-pie",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "etl_latest_status",
+                      "expression": "`etl_latest_status`"
+                    },
+                    {
+                      "name": "count(dataset_rid)",
+                      "expression": "COUNT(`dataset_rid`)"
+                    },
+                    {
+                      "name": "avg(etl_pass_rate_pct)",
+                      "expression": "AVG(`etl_pass_rate_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "count(dataset_rid)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Datasets"
+                },
+                "color": {
+                  "fieldName": "etl_latest_status",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "ETL Status"
+                },
+                "tooltip": {
+                  "fields": [
+                    {
+                      "fieldName": "count(dataset_rid)",
+                      "displayName": "Datasets"
+                    },
+                    {
+                      "fieldName": "etl_latest_status",
+                      "displayName": "ETL Status"
+                    },
+                    {
+                      "fieldName": "avg(etl_pass_rate_pct)",
+                      "displayName": "Avg Pass %"
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "ETL Status Mix",
+                "description": "Hover chart segments for exact counts. FAILED drives P1 alerts."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 2,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "chart-arc-status-pie",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "arc_status_label",
+                      "expression": "`arc_status_label`"
+                    },
+                    {
+                      "name": "count(dataset_rid)",
+                      "expression": "COUNT(`dataset_rid`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pie",
+              "encodings": {
+                "angle": {
+                  "fieldName": "count(dataset_rid)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Datasets"
+                },
+                "color": {
+                  "fieldName": "arc_status_label",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "ARC Status"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "ARC Status Mix",
+                "description": "Downstream ARC validation status. 'Not Tested' = ETL-only coverage."
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 8,
+            "width": 2,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "chart-health-stacked-bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "project_name",
+                      "expression": "`project_name`"
+                    },
+                    {
+                      "name": "overall_health_bucket",
+                      "expression": "`overall_health_bucket`"
+                    },
+                    {
+                      "name": "count(dataset_rid)",
+                      "expression": "COUNT(`dataset_rid`)"
+                    },
+                    {
+                      "name": "avg(etl_pass_rate_pct)",
+                      "expression": "AVG(`etl_pass_rate_pct`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "project_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Project"
+                },
+                "y": {
+                  "fieldName": "count(dataset_rid)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Datasets"
+                },
+                "color": {
+                  "fieldName": "overall_health_bucket",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Health"
+                },
+                "tooltip": {
+                  "fields": [
+                    {
+                      "fieldName": "overall_health_bucket",
+                      "displayName": "Health"
+                    },
+                    {
+                      "fieldName": "count(dataset_rid)",
+                      "displayName": "Datasets"
+                    },
+                    {
+                      "fieldName": "project_name",
+                      "displayName": "Project"
+                    },
+                    {
+                      "fieldName": "avg(etl_pass_rate_pct)",
+                      "displayName": "Avg ETL Pass %"
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Health Distribution by Project",
+                "description": "Hover bars for project, health bucket, and dataset count."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 8,
+            "width": 2,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "chart-project-pass-bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "project_name",
+                      "expression": "`project_name`"
+                    },
+                    {
+                      "name": "avg(etl_pass_rate_pct)",
+                      "expression": "AVG(`etl_pass_rate_pct`)"
+                    },
+                    {
+                      "name": "sum(is_critical)",
+                      "expression": "SUM(`is_critical`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "avg(etl_pass_rate_pct)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Avg ETL Pass %"
+                },
+                "y": {
+                  "fieldName": "project_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Project"
+                },
+                "tooltip": {
+                  "fields": [
+                    {
+                      "fieldName": "project_name",
+                      "displayName": "Project"
+                    },
+                    {
+                      "fieldName": "avg(etl_pass_rate_pct)",
+                      "displayName": "Avg ETL Pass %"
+                    },
+                    {
+                      "fieldName": "sum(is_critical)",
+                      "displayName": "Critical Count"
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Average ETL Pass Rate by Project",
+                "description": "Hover bars for average daily ETL pass % across datasets in each project."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 13,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "chart-failed-days-bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "project_name",
+                      "expression": "`project_name`"
+                    },
+                    {
+                      "name": "sum(etl_failed_days)",
+                      "expression": "SUM(`etl_failed_days`)"
+                    },
+                    {
+                      "name": "sum(is_needs_attention)",
+                      "expression": "SUM(`is_needs_attention`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(etl_failed_days)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Failed Test Days"
+                },
+                "y": {
+                  "fieldName": "project_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Project"
+                },
+                "tooltip": {
+                  "fields": [
+                    {
+                      "fieldName": "project_name",
+                      "displayName": "Project"
+                    },
+                    {
+                      "fieldName": "sum(etl_failed_days)",
+                      "displayName": "Failed Test Days"
+                    },
+                    {
+                      "fieldName": "sum(is_needs_attention)",
+                      "displayName": "Warning Count"
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Cumulative ETL Failed Days",
+                "description": "Sum of failed test days \u2014 chronic pain indicator by project."
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 13,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "project-summary-table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "project_name",
+                      "expression": "`project_name`"
+                    },
+                    {
+                      "name": "count(dataset_rid)",
+                      "expression": "COUNT(`dataset_rid`)"
+                    },
+                    {
+                      "name": "avg(etl_pass_rate_pct)",
+                      "expression": "AVG(`etl_pass_rate_pct`)"
+                    },
+                    {
+                      "name": "sum(is_critical)",
+                      "expression": "SUM(`is_critical`)"
+                    },
+                    {
+                      "name": "sum(is_needs_attention)",
+                      "expression": "SUM(`is_needs_attention`)"
+                    },
+                    {
+                      "name": "sum(is_healthy)",
+                      "expression": "SUM(`is_healthy`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "project_name",
+                    "displayName": "Project",
+                    "headerTooltip": "Innovation Lab source or transformation project name."
+                  },
+                  {
+                    "fieldName": "count(dataset_rid)",
+                    "displayName": "Datasets",
+                    "headerTooltip": "Number of datasets in the project after filters."
+                  },
+                  {
+                    "fieldName": "avg(etl_pass_rate_pct)",
+                    "displayName": "Avg ETL Pass %",
+                    "headerTooltip": "Mean ETL pass rate across datasets in the project."
+                  },
+                  {
+                    "fieldName": "sum(is_critical)",
+                    "displayName": "Critical",
+                    "headerTooltip": "Count of critical-health datasets in the project."
+                  },
+                  {
+                    "fieldName": "sum(is_needs_attention)",
+                    "displayName": "Needs Attention",
+                    "headerTooltip": "Count of warning-health datasets in the project."
+                  },
+                  {
+                    "fieldName": "sum(is_healthy)",
+                    "displayName": "Healthy",
+                    "headerTooltip": "Count of healthy datasets in the project."
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Project Summary (Filter-Aware)",
+                "description": "Hover column headers for metric definitions. Respects global filters."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 18,
+            "width": 6,
+            "height": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "use-case-command",
+      "displayName": "Use Case Command Center",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "uc-title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Use Case Command Center",
+                "Palantir \u2192 Databricks migration progress by use case, wave, and RID validation readiness."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "uc-kpi-use-cases",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "use_case_progress",
+                  "fields": [
+                    {
+                      "name": "count(use_case_name)",
+                      "expression": "COUNT(`use_case_name`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "count(use_case_name)",
+                  "displayName": "Use Cases"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Use Cases"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "uc-kpi-rids",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "count(dataset_rid)",
+                      "expression": "COUNT(`dataset_rid`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "count(dataset_rid)",
+                  "displayName": "RIDs"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Total RIDs"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "uc-kpi-ready",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "sum(is_validation_ready)",
+                      "expression": "SUM(`is_validation_ready`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(is_validation_ready)",
+                  "displayName": "Ready"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Validation Ready"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "uc-bar-readiness",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "use_case_progress",
+                  "fields": [
+                    {
+                      "name": "use_case_name",
+                      "expression": "`use_case_name`"
+                    },
+                    {
+                      "name": "validation_readiness_pct",
+                      "expression": "`validation_readiness_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "use_case_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Use Case"
+                },
+                "y": {
+                  "fieldName": "validation_readiness_pct",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Readiness %"
+                },
+                "tooltip": {
+                  "fields": [
+                    {
+                      "fieldName": "use_case_name",
+                      "displayName": "Use Case"
+                    },
+                    {
+                      "fieldName": "validation_readiness_pct",
+                      "displayName": "Readiness %"
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Validation Readiness % by Use Case"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "uc-bar-funnel",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "migration_funnel",
+                  "fields": [
+                    {
+                      "name": "migration_stage",
+                      "expression": "`migration_stage`"
+                    },
+                    {
+                      "name": "dataset_count",
+                      "expression": "`dataset_count`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "migration_stage",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Migration Stage"
+                },
+                "y": {
+                  "fieldName": "dataset_count",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "RIDs"
+                },
+                "tooltip": {
+                  "fields": [
+                    {
+                      "fieldName": "migration_stage",
+                      "displayName": "Migration Stage"
+                    },
+                    {
+                      "fieldName": "dataset_count",
+                      "displayName": "RIDs"
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Migration Stage Funnel"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 5,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "uc-table-scorecard",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "use_case_progress",
+                  "fields": [
+                    {
+                      "name": "use_case_name",
+                      "expression": "`use_case_name`"
+                    },
+                    {
+                      "name": "migration_wave",
+                      "expression": "`migration_wave`"
+                    },
+                    {
+                      "name": "program_owner",
+                      "expression": "`program_owner`"
+                    },
+                    {
+                      "name": "total_rids",
+                      "expression": "`total_rids`"
+                    },
+                    {
+                      "name": "validation_readiness_pct",
+                      "expression": "`validation_readiness_pct`"
+                    },
+                    {
+                      "name": "migration_progress_pct",
+                      "expression": "`migration_progress_pct`"
+                    },
+                    {
+                      "name": "blocked_rids",
+                      "expression": "`blocked_rids`"
+                    },
+                    {
+                      "name": "use_case_status",
+                      "expression": "`use_case_status`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "use_case_name",
+                    "displayName": "Use Case"
+                  },
+                  {
+                    "fieldName": "migration_wave",
+                    "displayName": "Wave"
+                  },
+                  {
+                    "fieldName": "program_owner",
+                    "displayName": "Owner"
+                  },
+                  {
+                    "fieldName": "total_rids",
+                    "displayName": "RIDs"
+                  },
+                  {
+                    "fieldName": "validation_readiness_pct",
+                    "displayName": "Validation Ready %"
+                  },
+                  {
+                    "fieldName": "migration_progress_pct",
+                    "displayName": "Migration %"
+                  },
+                  {
+                    "fieldName": "blocked_rids",
+                    "displayName": "Blocked"
+                  },
+                  {
+                    "fieldName": "use_case_status",
+                    "displayName": "Status"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Use Case Scorecard"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 10,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "uc-table-rid-journey",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "use_case_name",
+                      "expression": "`use_case_name`"
+                    },
+                    {
+                      "name": "project_name",
+                      "expression": "`project_name`"
+                    },
+                    {
+                      "name": "dataset_name",
+                      "expression": "`dataset_name`"
+                    },
+                    {
+                      "name": "dataset_rid",
+                      "expression": "`dataset_rid`"
+                    },
+                    {
+                      "name": "migration_stage",
+                      "expression": "`migration_stage`"
+                    },
+                    {
+                      "name": "migration_status",
+                      "expression": "`migration_status`"
+                    },
+                    {
+                      "name": "etl_latest_status",
+                      "expression": "`etl_latest_status`"
+                    },
+                    {
+                      "name": "arc_latest_status",
+                      "expression": "`arc_latest_status`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "use_case_name",
+                    "displayName": "Use Case"
+                  },
+                  {
+                    "fieldName": "project_name",
+                    "displayName": "Project"
+                  },
+                  {
+                    "fieldName": "dataset_name",
+                    "displayName": "Dataset"
+                  },
+                  {
+                    "fieldName": "dataset_rid",
+                    "displayName": "RID"
+                  },
+                  {
+                    "fieldName": "migration_stage",
+                    "displayName": "Stage"
+                  },
+                  {
+                    "fieldName": "migration_status",
+                    "displayName": "Status"
+                  },
+                  {
+                    "fieldName": "etl_latest_status",
+                    "displayName": "ETL"
+                  },
+                  {
+                    "fieldName": "arc_latest_status",
+                    "displayName": "ARC"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "RID Journey (filtered)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "risk-action",
+      "displayName": "Risk & Action Items",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "risk-title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Risk Register & Remediation Focus"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "risk-kpi-at-risk",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "sum(is_at_risk)",
+                      "expression": "SUM(`is_at_risk`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(is_at_risk)",
+                  "displayName": "At Risk"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Datasets At Risk",
+                "description": "Count flagged critical, warning, or stale in the risk register logic."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "risk-kpi-p1",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "sum(is_critical)",
+                      "expression": "SUM(`is_critical`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(is_critical)",
+                  "displayName": "P1 Critical"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "P1 Critical Items",
+                "description": "Same as Critical health bucket \u2014 use Risk page for remediation text."
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 1,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "risk-kpi-failed-days",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "sum(etl_failed_days)",
+                      "expression": "SUM(`etl_failed_days`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(etl_failed_days)",
+                  "displayName": "Failed Days"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Total Failed Test Days",
+                "description": "Portfolio-wide sum of ETL failed days in the filtered scope."
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 1,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "risk-priority-bar",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "risk_priority",
+                      "expression": "`risk_priority`"
+                    },
+                    {
+                      "name": "count(dataset_rid)",
+                      "expression": "COUNT(`dataset_rid`)"
+                    },
+                    {
+                      "name": "sum(etl_failed_days)",
+                      "expression": "SUM(`etl_failed_days`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "count(dataset_rid)",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Datasets"
+                },
+                "y": {
+                  "fieldName": "risk_priority",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Priority"
+                },
+                "tooltip": {
+                  "fields": [
+                    {
+                      "fieldName": "risk_priority",
+                      "displayName": "Priority"
+                    },
+                    {
+                      "fieldName": "count(dataset_rid)",
+                      "displayName": "Datasets"
+                    },
+                    {
+                      "fieldName": "sum(etl_failed_days)",
+                      "displayName": "Failed Days"
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Risk Priority Distribution",
+                "description": "P1=ETL/ARC failure, P2=warning, P3=stale testing, P4=watch list."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 4,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "risk-table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "risk_priority",
+                      "expression": "`risk_priority`"
+                    },
+                    {
+                      "name": "project_name",
+                      "expression": "`project_name`"
+                    },
+                    {
+                      "name": "dataset_name",
+                      "expression": "`dataset_name`"
+                    },
+                    {
+                      "name": "dataset_rid",
+                      "expression": "`dataset_rid`"
+                    },
+                    {
+                      "name": "databricks_table",
+                      "expression": "`databricks_table`"
+                    },
+                    {
+                      "name": "etl_latest_status",
+                      "expression": "`etl_latest_status`"
+                    },
+                    {
+                      "name": "arc_latest_status",
+                      "expression": "`arc_latest_status`"
+                    },
+                    {
+                      "name": "etl_failed_days",
+                      "expression": "`etl_failed_days`"
+                    },
+                    {
+                      "name": "leadership_insight",
+                      "expression": "`leadership_insight`"
+                    },
+                    {
+                      "name": "is_at_risk",
+                      "expression": "`is_at_risk`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "risk_priority",
+                    "displayName": "Priority",
+                    "headerTooltip": "P1 failure, P2 warning, P3 stale test, P4 watch."
+                  },
+                  {
+                    "fieldName": "project_name",
+                    "displayName": "Project",
+                    "headerTooltip": "Innovation Lab source or transformation project name."
+                  },
+                  {
+                    "fieldName": "dataset_name",
+                    "displayName": "Dataset",
+                    "headerTooltip": "Logical dataset / table name under the project."
+                  },
+                  {
+                    "fieldName": "dataset_rid",
+                    "displayName": "Dataset RID",
+                    "headerTooltip": "Unique resource identifier for the dataset in the ATC catalog."
+                  },
+                  {
+                    "fieldName": "databricks_table",
+                    "displayName": "Databricks Table",
+                    "headerTooltip": "Fully qualified Unity Catalog table (catalog.schema.table)."
+                  },
+                  {
+                    "fieldName": "etl_latest_status",
+                    "displayName": "ETL Status",
+                    "headerTooltip": "Latest ETL quality test: PASSED, WARNING, or FAILED."
+                  },
+                  {
+                    "fieldName": "arc_latest_status",
+                    "displayName": "ARC Status",
+                    "headerTooltip": "Latest ARC validation result, or blank if not tested."
+                  },
+                  {
+                    "fieldName": "etl_failed_days",
+                    "displayName": "Failed Days",
+                    "headerTooltip": "ETL failed test days for this dataset."
+                  },
+                  {
+                    "fieldName": "leadership_insight",
+                    "displayName": "Recommended Action",
+                    "headerTooltip": "Leadership insight: why this row matters and suggested next step."
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Risk Register (filter to at-risk via Health Bucket)",
+                "description": "Hover column headers for definitions. Recommended Action explains why each row matters."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 8,
+            "width": 6,
+            "height": 8
+          }
+        },
+        {
+          "widget": {
+            "name": "dataset-insight-hover-chart",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "dataset_name",
+                      "expression": "`dataset_name`"
+                    },
+                    {
+                      "name": "dataset_rid",
+                      "expression": "`dataset_rid`"
+                    },
+                    {
+                      "name": "databricks_table",
+                      "expression": "`databricks_table`"
+                    },
+                    {
+                      "name": "etl_failed_days",
+                      "expression": "`etl_failed_days`"
+                    },
+                    {
+                      "name": "leadership_insight",
+                      "expression": "`leadership_insight`"
+                    },
+                    {
+                      "name": "risk_priority",
+                      "expression": "`risk_priority`"
+                    },
+                    {
+                      "name": "overall_health_bucket",
+                      "expression": "`overall_health_bucket`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "etl_failed_days",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "Failed Days"
+                },
+                "y": {
+                  "fieldName": "dataset_name",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Dataset"
+                },
+                "color": {
+                  "fieldName": "overall_health_bucket",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Health"
+                },
+                "tooltip": {
+                  "fields": [
+                    {
+                      "fieldName": "dataset_name",
+                      "displayName": "Dataset"
+                    },
+                    {
+                      "fieldName": "dataset_rid",
+                      "displayName": "Dataset RID"
+                    },
+                    {
+                      "fieldName": "databricks_table",
+                      "displayName": "Databricks Table"
+                    },
+                    {
+                      "fieldName": "etl_failed_days",
+                      "displayName": "Failed Days"
+                    },
+                    {
+                      "fieldName": "risk_priority",
+                      "displayName": "Priority"
+                    },
+                    {
+                      "fieldName": "leadership_insight",
+                      "displayName": "Why It Matters"
+                    },
+                    {
+                      "fieldName": "overall_health_bucket",
+                      "displayName": "Health"
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Top Datasets by Failed Days (hover for leadership insight)",
+                "description": "Hover each bar to see leadership_insight \u2014 why this dataset needs attention and what to do next."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 6,
+            "height": 6
+          }
+        }
+      ]
+    },
+    {
+      "name": "dataset-detail",
+      "displayName": "Dataset Detail",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "detail-title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Dataset-Level Quality Detail"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "detail-table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "quality_details",
+                  "fields": [
+                    {
+                      "name": "project_name",
+                      "expression": "`project_name`"
+                    },
+                    {
+                      "name": "project_type",
+                      "expression": "`project_type`"
+                    },
+                    {
+                      "name": "dataset_name",
+                      "expression": "`dataset_name`"
+                    },
+                    {
+                      "name": "dataset_rid",
+                      "expression": "`dataset_rid`"
+                    },
+                    {
+                      "name": "databricks_table",
+                      "expression": "`databricks_table`"
+                    },
+                    {
+                      "name": "dataset_path",
+                      "expression": "`dataset_path`"
+                    },
+                    {
+                      "name": "etl_latest_status",
+                      "expression": "`etl_latest_status`"
+                    },
+                    {
+                      "name": "arc_latest_status",
+                      "expression": "`arc_latest_status`"
+                    },
+                    {
+                      "name": "overall_health_bucket",
+                      "expression": "`overall_health_bucket`"
+                    },
+                    {
+                      "name": "etl_pass_rate_pct",
+                      "expression": "`etl_pass_rate_pct`"
+                    },
+                    {
+                      "name": "arc_pass_rate_pct",
+                      "expression": "`arc_pass_rate_pct`"
+                    },
+                    {
+                      "name": "etl_failed_days",
+                      "expression": "`etl_failed_days`"
+                    },
+                    {
+                      "name": "etl_consecutive_pass_days",
+                      "expression": "`etl_consecutive_pass_days`"
+                    },
+                    {
+                      "name": "test_coverage_type",
+                      "expression": "`test_coverage_type`"
+                    },
+                    {
+                      "name": "ownership",
+                      "expression": "`ownership`"
+                    },
+                    {
+                      "name": "leadership_insight",
+                      "expression": "`leadership_insight`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "project_name",
+                    "displayName": "Project",
+                    "headerTooltip": "Innovation Lab source or transformation project name."
+                  },
+                  {
+                    "fieldName": "project_type",
+                    "displayName": "Type",
+                    "headerTooltip": "Data Source (ingestion) vs Transformation (curated output)."
+                  },
+                  {
+                    "fieldName": "dataset_name",
+                    "displayName": "Dataset",
+                    "headerTooltip": "Logical dataset / table name under the project."
+                  },
+                  {
+                    "fieldName": "dataset_rid",
+                    "displayName": "Dataset RID",
+                    "headerTooltip": "Unique resource identifier for the dataset in the ATC catalog."
+                  },
+                  {
+                    "fieldName": "databricks_table",
+                    "displayName": "Databricks Table",
+                    "headerTooltip": "Fully qualified Unity Catalog table (catalog.schema.table)."
+                  },
+                  {
+                    "fieldName": "dataset_path",
+                    "displayName": "Dataset Path",
+                    "headerTooltip": "Storage path or location URI for the underlying data files."
+                  },
+                  {
+                    "fieldName": "etl_latest_status",
+                    "displayName": "ETL Status",
+                    "headerTooltip": "Latest ETL quality test: PASSED, WARNING, or FAILED."
+                  },
+                  {
+                    "fieldName": "arc_latest_status",
+                    "displayName": "ARC Status",
+                    "headerTooltip": "Latest ARC validation result, or blank if not tested."
+                  },
+                  {
+                    "fieldName": "overall_health_bucket",
+                    "displayName": "Health",
+                    "headerTooltip": "Critical = failure; Needs Attention = warning; Healthy = on track."
+                  },
+                  {
+                    "fieldName": "etl_pass_rate_pct",
+                    "displayName": "ETL Pass %",
+                    "headerTooltip": "Percentage of tested days where ETL passed for this dataset."
+                  },
+                  {
+                    "fieldName": "arc_pass_rate_pct",
+                    "displayName": "ARC Pass %",
+                    "headerTooltip": "Percentage of tested days where ARC passed (if applicable)."
+                  },
+                  {
+                    "fieldName": "etl_failed_days",
+                    "displayName": "ETL Failed Days",
+                    "headerTooltip": "Cumulative count of days with FAILED ETL tests."
+                  },
+                  {
+                    "fieldName": "etl_consecutive_pass_days",
+                    "displayName": "ETL Consec. Pass Days",
+                    "headerTooltip": "Current streak of consecutive ETL pass days \u2014 stability signal."
+                  },
+                  {
+                    "fieldName": "test_coverage_type",
+                    "displayName": "Coverage",
+                    "headerTooltip": "ETL Only vs ETL + ARC test coverage."
+                  },
+                  {
+                    "fieldName": "ownership",
+                    "displayName": "Ownership",
+                    "headerTooltip": "Team accountable for the dataset pipeline."
+                  },
+                  {
+                    "fieldName": "leadership_insight",
+                    "displayName": "Leadership Insight",
+                    "headerTooltip": "Leadership insight: why this row matters and suggested next step."
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "All Datasets",
+                "description": "Full drill-down. Hover headers for field meanings. Use filters to narrow."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 1,
+            "width": 6,
+            "height": 11
+          }
+        }
+      ]
+    },
+    {
+      "name": "metric-guide",
+      "displayName": "Metric Guide",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layout": [
+        {
+          "widget": {
+            "name": "guide-hero",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Metric Guide",
+                "",
+                "Quick reference for KPIs, health rules, test layers, and table fields used across this dashboard."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "guide-how-to",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### Using this dashboard",
+                "",
+                "1. **Filters** \u2014 Scope the portfolio by Project, Project Type, Health, or ETL Status. All pages update together.",
+                "2. **Executive Overview** \u2014 Portfolio KPIs, status mix, and project-level trends.",
+                "3. **Risk & Action Items** \u2014 Prioritized issues with recommended next steps.",
+                "4. **Dataset Detail** \u2014 Full row-level drill-down for every dataset.",
+                "5. **Hover** charts and table column headers anytime for inline context.",
+                "6. **Genie** \u2014 Ask follow-up questions in plain language from the panel below."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 4
+          }
+        },
+        {
+          "widget": {
+            "name": "guide-health",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### Health status",
+                "",
+                "**Critical** \u2014 FAILED on ETL or ARC. Immediate escalation; included in CRITICAL email alerts.",
+                "",
+                "**Needs Attention** \u2014 WARNING on ETL or ARC. Review root cause before the next run fails.",
+                "",
+                "**Healthy** \u2014 Tests passing with no open quality issues. Target state for production datasets."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 6,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "guide-etl-arc",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### ETL vs ARC",
+                "",
+                "**ETL** \u2014 Pipeline quality on source ingestion: row counts, schema checks, freshness.",
+                "",
+                "**ARC** \u2014 Downstream acceptance and reconciliation on curated outputs.",
+                "",
+                "**ETL Only** \u2014 ARC not yet in scope; plan ARC expansion for full coverage.",
+                "",
+                "**ETL + ARC** \u2014 Recommended end-state with tests at both layers."
+              ]
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 6,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "guide-risk",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### Risk priority",
+                "",
+                "**P1 \u2014 Critical** \u2014 Hard ETL or ARC failure. Address within 24 hours.",
+                "",
+                "**P2 \u2014 Warning** \u2014 Quality drift or WARNING status. Review this week.",
+                "",
+                "**P3 \u2014 Stale** \u2014 No ETL test in 7+ days. Restore monitoring.",
+                "",
+                "**P4 \u2014 Watch** \u2014 Monitor on the next review cycle."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "guide-alerts",
+            "multilineTextboxSpec": {
+              "lines": [
+                "### Email alerts",
+                "",
+                "Daily digests at 8:00 AM PT (configurable per environment):",
+                "",
+                "**CRITICAL** \u2014 Failed datasets with leadership insight and dashboard link.",
+                "",
+                "**WARNING** \u2014 Datasets needing attention before they fail.",
+                "",
+                "**SUCCESS** \u2014 Healthy datasets \u2014 recognition for on-track teams."
+              ]
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 11,
+            "width": 3,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "guide-glossary-table",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "metric_glossary",
+                  "fields": [
+                    {
+                      "name": "section",
+                      "expression": "`section`"
+                    },
+                    {
+                      "name": "metric",
+                      "expression": "`metric`"
+                    },
+                    {
+                      "name": "definition",
+                      "expression": "`definition`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "section",
+                    "displayName": "Category",
+                    "headerTooltip": "Group: KPI, health rule, test layer, table field, or chart."
+                  },
+                  {
+                    "fieldName": "metric",
+                    "displayName": "Metric / Field",
+                    "headerTooltip": "Name as shown on the dashboard."
+                  },
+                  {
+                    "fieldName": "definition",
+                    "displayName": "Definition",
+                    "headerTooltip": "What it measures and how to interpret it."
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Complete metric reference",
+                "description": "Search and sort this table to look up any KPI, health rule, or field used in the dashboard."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 16,
+            "width": 6,
+            "height": 10
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "genieSpace": {
+      "isEnabled": true,
+      "enablementMode": "ENABLED"
+    }
+  }
+}

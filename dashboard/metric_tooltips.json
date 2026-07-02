@@ -1,0 +1,64 @@
+{
+  "frameDescriptions": {
+    "Total Datasets": "Number of data products in the filtered portfolio. One row per dataset_rid.",
+    "ETL Pass Rate": "Share of datasets whose latest ETL status is PASSED. Formula: passed datasets / total datasets.",
+    "Critical Datasets": "Datasets with FAILED ETL or FAILED ARC — immediate leadership escalation.",
+    "Healthy Datasets": "Datasets passing ETL and ARC (or ETL-only with no ARC failure). Target operating state.",
+    "Needs Attention": "WARNING on ETL or ARC, or quality drift without hard failure yet.",
+    "Stale Tests (>7 days)": "No ETL test run in the last 7 days — monitoring gap risk.",
+    "ETL Status Mix": "Hover chart segments for exact counts. FAILED drives P1 alerts.",
+    "ARC Status Mix": "Downstream ARC validation status. 'Not Tested' = ETL-only coverage.",
+    "Health Distribution by Project": "Hover bars for project, health bucket, and dataset count.",
+    "Average ETL Pass Rate by Project": "Hover bars for average daily ETL pass % across datasets in each project.",
+    "Cumulative ETL Failed Days": "Sum of failed test days — chronic pain indicator by project.",
+    "Project Summary (Filter-Aware)": "Hover column headers for metric definitions. Respects global filters.",
+    "Datasets At Risk": "Count flagged critical, warning, or stale in the risk register logic.",
+    "P1 Critical Items": "Same as Critical health bucket — use Risk page for remediation text.",
+    "Total Failed Test Days": "Portfolio-wide sum of ETL failed days in the filtered scope.",
+    "Risk Priority Distribution": "P1=ETL/ARC failure, P2=warning, P3=stale testing, P4=watch list.",
+    "Risk Register (filter to at-risk via Health Bucket)": "Hover column headers for definitions. Recommended Action explains why each row matters.",
+    "All Datasets": "Full drill-down. Hover headers for field meanings. Use filters to narrow."
+  },
+  "columnHeaderTooltips": {
+    "Project": "Innovation Lab source or transformation project name.",
+    "Type": "Data Source (ingestion) vs Transformation (curated output).",
+    "Dataset": "Logical dataset / table name under the project.",
+    "Dataset RID": "Unique resource identifier for the dataset in the ATC catalog.",
+    "Databricks Table": "Fully qualified Unity Catalog table (catalog.schema.table).",
+    "Dataset Path": "Storage path or location URI for the underlying data files.",
+    "ETL Status": "Latest ETL quality test: PASSED, WARNING, or FAILED.",
+    "ARC Status": "Latest ARC validation result, or blank if not tested.",
+    "Health": "Critical = failure; Needs Attention = warning; Healthy = on track.",
+    "ETL Pass %": "Percentage of tested days where ETL passed for this dataset.",
+    "ARC Pass %": "Percentage of tested days where ARC passed (if applicable).",
+    "ETL Failed Days": "Cumulative count of days with FAILED ETL tests.",
+    "ETL Consec. Pass Days": "Current streak of consecutive ETL pass days — stability signal.",
+    "Coverage": "ETL Only vs ETL + ARC test coverage.",
+    "Ownership": "Team accountable for the dataset pipeline.",
+    "Datasets": "Number of datasets in the project after filters.",
+    "Avg ETL Pass %": "Mean ETL pass rate across datasets in the project.",
+    "Critical": "Count of critical-health datasets in the project.",
+    "Needs Attention": "Count of warning-health datasets in the project.",
+    "Healthy": "Count of healthy datasets in the project.",
+    "Priority": "P1 failure, P2 warning, P3 stale test, P4 watch.",
+    "Failed Days": "ETL failed test days for this dataset.",
+    "Recommended Action": "Leadership insight: why this row matters and suggested next step."
+  },
+  "chartTooltipFields": {
+    "chart-health-stacked-bar": [
+      { "fieldName": "avg(etl_pass_rate_pct)", "expression": "AVG(`etl_pass_rate_pct`)", "displayName": "Avg ETL Pass %" }
+    ],
+    "chart-project-pass-bar": [
+      { "fieldName": "sum(is_critical)", "expression": "SUM(`is_critical`)", "displayName": "Critical Count" }
+    ],
+    "chart-failed-days-bar": [
+      { "fieldName": "sum(is_needs_attention)", "expression": "SUM(`is_needs_attention`)", "displayName": "Warning Count" }
+    ],
+    "chart-etl-status-pie": [
+      { "fieldName": "avg(etl_pass_rate_pct)", "expression": "AVG(`etl_pass_rate_pct`)", "displayName": "Avg Pass %" }
+    ],
+    "risk-priority-bar": [
+      { "fieldName": "sum(etl_failed_days)", "expression": "SUM(`etl_failed_days`)", "displayName": "Failed Days" }
+    ]
+  }
+}

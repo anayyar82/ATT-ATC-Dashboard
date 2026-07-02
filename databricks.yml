@@ -1,0 +1,119 @@
+# Databricks Asset Bundle — ATC Data Quality Leadership Dashboard
+# Docs: https://docs.databricks.com/dev-tools/bundles/index.html
+#
+# Local deploy (syncs repo + runs optional job):
+#   databricks auth login --profile <profile> --host <workspace-url>
+#   databricks bundle validate -t <target>
+#   databricks bundle deploy -t <target>
+#
+# In-workspace deploy (no local CLI required):
+#   Open notebooks/00_setup_dab.py then notebooks/01_deploy_atc_dashboard.py
+
+bundle:
+  name: atc-dashboard
+
+sync:
+  include:
+    - databricks/**
+    - dashboard/**
+    - alerts/**
+    - notebooks/**
+    - src/**
+    - app/**
+    - genie/**
+    - config/template.json
+  exclude:
+    - .generated/**
+    - .git/**
+    - dist/**
+    - app/app.yaml.template
+    - app/**/__pycache__/**
+    - app/**/*.pyc
+
+variables:
+  target_catalog:
+    description: Unity Catalog name for tables and views
+  target_schema:
+    description: Unity Catalog schema name
+  sql_warehouse_id:
+    description: SQL warehouse ID (must be running)
+  workspace_id:
+    description: Workspace org ID (?o= in browser URLs)
+  alert_recipient:
+    description: Email address for SQL Alert v2 notifications
+  dashboard_parent_path:
+    description: Workspace folder for dashboard and alerts
+  dashboard_id:
+    description: Existing dashboard ID (leave empty on first deploy)
+    default: ""
+  deploy_sample_data:
+    description: Load sample rows into dataset_quality_metrics (true/false)
+    default: "true"
+  deploy_alerts:
+    description: Deploy SQL Alert v2 email alerts (true/false)
+    default: "true"
+  alert_schedule_cron:
+    description: Quartz cron for daily alert emails
+    default: "0 0 8 * * ?"
+  alert_schedule_timezone:
+    description: Timezone for alert schedule
+    default: "America/Los_Angeles"
+
+targets:
+  dev:
+    mode: development
+    default: true
+    workspace:
+      host: https://e2-demo-field-eng.cloud.databricks.com
+      profile: e2-demo
+    variables:
+      target_catalog: users
+      target_schema: ankur_nayyar
+      sql_warehouse_id: "862f1d757f0424f7"
+      workspace_id: "1444828305810485"
+      alert_recipient: ankur.nayyar@databricks.com
+      dashboard_parent_path: /Workspace/Users/ankur.nayyar@databricks.com/ATC-Dashboard
+      dashboard_id: "01f1755d4757194dabc049cceff64f05"
+
+  new-env:
+    mode: production
+    workspace:
+      host: https://YOUR-WORKSPACE.cloud.databricks.com
+      profile: YOUR_PROFILE
+    variables:
+      target_catalog: YOUR_CATALOG
+      target_schema: YOUR_SCHEMA
+      sql_warehouse_id: YOUR_WAREHOUSE_ID
+      workspace_id: YOUR_WORKSPACE_ID
+      alert_recipient: YOUR_EMAIL@company.com
+      dashboard_parent_path: /Workspace/Users/YOUR_EMAIL@company.com/ATC-Dashboard
+      dashboard_id: ""
+
+resources:
+  apps:
+    atc_leadership_app:
+      name: atc-quality-leadership
+      description: ATC Data Quality Leadership Streamlit app — mirror of AI/BI dashboard
+      source_code_path: ./app
+
+# Optional: run deploy notebook as a job after bundle sync.
+# Recommended: open notebooks/01_deploy_atc_dashboard interactively instead.
+#
+# resources:
+#   jobs:
+#     deploy_atc_dashboard:
+#       name: "[${bundle.target}] Deploy ATC Leadership Dashboard"
+#       tasks:
+#         - task_key: deploy
+#           notebook_task:
+#             notebook_path: ./notebooks/01_deploy_atc_dashboard
+#             base_parameters:
+#               catalog: ${var.target_catalog}
+#               schema: ${var.target_schema}
+#               warehouse_id: ${var.sql_warehouse_id}
+#               workspace_id: ${var.workspace_id}
+#               alert_recipient: ${var.alert_recipient}
+#               dashboard_parent_path: ${var.dashboard_parent_path}
+#               dashboard_id: ${var.dashboard_id}
+#               deploy_sample_data: ${var.deploy_sample_data}
+#               deploy_alerts: ${var.deploy_alerts}
