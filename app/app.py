@@ -8,6 +8,7 @@ from html import escape
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from analytics import (
     compute_kpis,
@@ -26,6 +27,9 @@ from charts import (
     bar_risk_priority,
     bar_top_failed_datasets,
     bar_use_case_progress,
+    chart_health_distribution,
+    chart_migration_funnel,
+    chart_use_case_readiness,
     donut_coverage,
     donut_status,
     stacked_health_by_project,
@@ -36,10 +40,13 @@ from kpi_tooltips import CHART_HELP, HERO_KPI_HELP, KPI_HELP
 from layout import (
     chart_panel,
     consume_chart_selections,
+    executive_stat_grid,
+    executive_stat_grid_interactive,
     metrics_row,
     nav_card_grid,
     page_banner,
     panel,
+    scope_filter_bar,
     section,
     signal_grid,
     NAV_DESTINATIONS,
@@ -48,7 +55,7 @@ from sql_client import _settings, load_quality_data
 from theme import INJECT_CSS
 
 st.set_page_config(
-    page_title="ATC Migration Command Center",
+    page_title="ATC Leadership Insight",
     page_icon="◆",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -57,21 +64,26 @@ st.set_page_config(
 DASHBOARD_URL = os.environ.get("ATC_DASHBOARD_URL", "")
 GENIE_SPACE_ID = os.environ.get("ATC_GENIE_SPACE_ID", "").strip()
 DATABRICKS_HOST = os.environ.get("DATABRICKS_HOST", "").rstrip("/")
-CACHE_VERSION = 20
+CACHE_VERSION = 34
+APP_NAV_VERSION = 30
 
-NAV_PAGES = [
-    ("home", "Home — Command Center"),
-    ("usecase", "Use Case Command Center"),
+PRIMARY_NAV = [
+    ("summary", "Executive Summary"),
+    ("risk", "Risk & Actions"),
+    ("usecase", "Use Case Center"),
+    ("explorer", "Dataset Explorer"),
+]
+MORE_NAV = [
     ("pulse", "Executive Pulse"),
     ("portfolio", "Portfolio Health"),
-    ("risk", "Risk & Actions"),
-    ("explorer", "Dataset Explorer"),
-    ("genie", "Ask Genie"),
-    ("launch", "Launch & Resources"),
+    ("launch", "Resources"),
 ]
+NAV_PAGES = PRIMARY_NAV + MORE_NAV
 
 NAV_LABELS = {key: label for key, label in NAV_PAGES}
-NAV_KEYS = [key for key, _ in NAV_PAGES]
+PRIMARY_NAV_KEYS = [key for key, _ in PRIMARY_NAV]
+MORE_NAV_KEYS = [key for key, _ in MORE_NAV]
+NAV_KEYS = PRIMARY_NAV_KEYS + MORE_NAV_KEYS
 
 KPI_SPECS = [
     ("Total Datasets", "total", "Total Datasets", "{}"),
@@ -92,7 +104,7 @@ def _load_all(_version: int = CACHE_VERSION):
 
 def _ensure_state() -> None:
     defaults = {
-        "nav_page": "home",
+        "nav_page": "summary",
         "filter_projects": [],
         "filter_types": [],
         "filter_health": [],
@@ -102,12 +114,19 @@ def _ensure_state() -> None:
         "filter_stages": [],
         "drill_health": [],
         "drill_at_risk_only": False,
+        "drill_validation_ready": False,
+        "drill_blocked": False,
+        "drill_etl": [],
         "filter_hint": "",
         "explorer_search": "",
+        "nav_return_page": "",
     }
     for key, value in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = value
+    if st.session_state.get("_app_nav_version", 0) < APP_NAV_VERSION:
+        st.session_state.nav_page = "summary"
+        st.session_state._app_nav_version = APP_NAV_VERSION
     _migrate_drill_state()
 
 
@@ -123,20 +142,114 @@ def _migrate_drill_state() -> None:
         st.session_state.drill_at_risk_only = True
 
 
+def _remember_drill_origin() -> None:
+    """Remember the page to return to after a KPI/chart drill-down."""
+    origin = (st.session_state.get("nav_page") or "").strip()
+    if origin and origin not in ("explorer", "launch", "genie"):
+        st.session_state.nav_return_page = origin
+
+
+def _go_back() -> None:
+    return_to = (st.session_state.pop("nav_return_page", None) or "summary").strip()
+    if return_to not in NAV_LABELS:
+        return_to = "summary"
+    _clear_drill_filter()
+    st.session_state.explorer_search = ""
+    st.session_state.nav_page = return_to
+
+
+def _render_back_nav() -> None:
+    return_to = (st.session_state.get("nav_return_page") or "").strip()
+    if not return_to or return_to not in NAV_LABELS:
+        return
+    label = NAV_LABELS[return_to]
+    st.button(
+        f"← Back to {label}",
+        key="btn_back_nav",
+        on_click=_go_back,
+    )
+
+
+def _jump_to_genie() -> None:
+    st.session_state._jump_genie = True
+
+
+def _maybe_scroll_to_genie() -> None:
+    if st.session_state.pop("_jump_genie", False):
+        components.html(
+            """
+            <script>
+            (function () {
+              const doc = window.parent.document;
+              const el = doc.querySelector(".ask-genie-scroll-anchor");
+              if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+            })();
+            </script>
+            """,
+            height=0,
+        )
+
+
+def _drill_explorer_preset(
+    *,
+    hint: str,
+    health: list[str] | None = None,
+    etl_status: list[str] | None = None,
+    validation_ready: bool = False,
+    blocked: bool = False,
+) -> None:
+    _remember_drill_origin()
+    st.session_state.drill_health = list(health or [])
+    st.session_state.drill_etl = list(etl_status or [])
+    st.session_state.drill_validation_ready = validation_ready
+    st.session_state.drill_blocked = blocked
+    st.session_state.drill_at_risk_only = False
+    st.session_state.filter_hint = hint
+    st.session_state.explorer_search = ""
+    st.session_state.nav_page = "explorer"
+
+
+def _drill_kpi_all_datasets() -> None:
+    _drill_explorer_preset(hint="All dataset RIDs in current portfolio scope")
+
+
+def _drill_kpi_use_cases() -> None:
+    _remember_drill_origin()
+    _go_nav("usecase")
+
+
+def _drill_kpi_validation_ready() -> None:
+    _drill_explorer_preset(hint="Validation-ready RIDs (cutover eligible)", validation_ready=True)
+
+
+def _drill_kpi_etl_passed() -> None:
+    _drill_explorer_preset(hint="Datasets with latest ETL status PASSED", etl_status=["PASSED"])
+
+
+def _drill_kpi_critical() -> None:
+    _drill_explorer_preset(hint="Critical datasets — immediate escalation", health=["Critical"])
+
+
+def _drill_kpi_blocked() -> None:
+    _drill_explorer_preset(hint="Blocked RIDs — validation failures", blocked=True)
+
+
 def _go_nav(page_key: str) -> None:
-    if page_key == "home":
+    if page_key in ("home", "summary"):
         _clear_drill_filter()
     st.session_state.nav_page = page_key
 
 
 def _on_nav_change() -> None:
-    """Clear pill-drill context when returning to the command center."""
-    if st.session_state.get("nav_page") == "home":
+    """Clear pill-drill context when returning to command center views."""
+    st.session_state.nav_return_page = ""
+    if st.session_state.get("nav_page") in ("home", "summary"):
         _clear_drill_filter()
 
 
 def _explore_label(label: str, *, from_render: bool = False) -> None:
     """Navigate to Dataset Explorer with a pre-filled search."""
+    _remember_drill_origin()
     st.session_state.explorer_search = label
     st.session_state.nav_page = "explorer"
     if from_render:
@@ -153,14 +266,25 @@ def _clear_filters() -> None:
     st.session_state.filter_stages = []
     st.session_state.drill_health = []
     st.session_state.drill_at_risk_only = False
+    st.session_state.drill_validation_ready = False
+    st.session_state.drill_blocked = False
+    st.session_state.drill_etl = []
     st.session_state.filter_hint = ""
+
+
+def _refresh_data() -> None:
+    _clear_filters()
     _load_all.clear()
 
 
 def _drill_health(bucket: str) -> None:
     """Drill into a health bucket on Dataset Explorer (does not change sidebar scope)."""
+    _remember_drill_origin()
     st.session_state.drill_health = [bucket]
     st.session_state.drill_at_risk_only = False
+    st.session_state.drill_validation_ready = False
+    st.session_state.drill_blocked = False
+    st.session_state.drill_etl = []
     st.session_state.filter_hint = f"Drill-down: health bucket = {bucket}"
     st.session_state.explorer_search = ""
     st.session_state.nav_page = "explorer"
@@ -168,7 +292,11 @@ def _drill_health(bucket: str) -> None:
 
 def _drill_at_risk() -> None:
     """Drill into at-risk datasets on Risk & Actions."""
+    _remember_drill_origin()
     st.session_state.drill_health = []
+    st.session_state.drill_validation_ready = False
+    st.session_state.drill_blocked = False
+    st.session_state.drill_etl = []
     st.session_state.drill_at_risk_only = True
     st.session_state.filter_hint = "Drill-down: at-risk datasets (critical, warning, or stale testing)"
     st.session_state.nav_page = "risk"
@@ -177,6 +305,9 @@ def _drill_at_risk() -> None:
 def _clear_drill_filter() -> None:
     st.session_state.drill_health = []
     st.session_state.drill_at_risk_only = False
+    st.session_state.drill_validation_ready = False
+    st.session_state.drill_blocked = False
+    st.session_state.drill_etl = []
     st.session_state.filter_hint = ""
 
 
@@ -201,6 +332,13 @@ def _filter_df(df, *, apply_drill: bool = False):
             out = out[out["overall_health_bucket"].isin(drill_health)]
         if st.session_state.get("drill_at_risk_only") and "is_at_risk" in out.columns:
             out = out[pd.to_numeric(out["is_at_risk"], errors="coerce").fillna(0) == 1]
+        if st.session_state.get("drill_validation_ready") and "is_validation_ready" in out.columns:
+            out = out[pd.to_numeric(out["is_validation_ready"], errors="coerce").fillna(0) == 1]
+        if st.session_state.get("drill_blocked") and "is_blocked" in out.columns:
+            out = out[pd.to_numeric(out["is_blocked"], errors="coerce").fillna(0) == 1]
+        drill_etl = st.session_state.get("drill_etl") or []
+        if drill_etl and "etl_latest_status" in out.columns:
+            out = out[out["etl_latest_status"].isin(drill_etl)]
     return ensure_numeric_df(out)
 
 
@@ -347,8 +485,8 @@ def _render_status_pills(kpis: dict) -> None:
         )
 
 
-def _render_hero_stat_row(kpis: dict) -> None:
-    """Executive stat row with native Streamlit metric tooltips (?)."""
+def _render_hero_stat_row(kpis: dict, *, interactive: bool = False) -> None:
+    """Executive stat grid — full headers with optional drill-down links."""
     use_cases = int(kpis.get("use_cases", 0) or 0)
     ready_pct = kpis.get("validation_ready_pct", 0)
     specs = [
@@ -359,12 +497,20 @@ def _render_hero_stat_row(kpis: dict) -> None:
         ("Critical", str(kpis["critical"]), "Immediate escalation"),
         ("Blocked", str(kpis.get("blocked", 0)), "Validation blockers"),
     ]
-    st.markdown('<div class="hero-stat-row-marker"></div>', unsafe_allow_html=True)
-    cols = st.columns(6, gap="small")
-    for col, (label, value, subtitle) in zip(cols, specs):
-        with col:
-            st.metric(label, value, help=HERO_KPI_HELP.get(label, ""))
-            st.markdown(f'<p class="stat-sub-metric">{escape(subtitle)}</p>', unsafe_allow_html=True)
+    drill_links = {
+        "Dataset RIDs": ("View all datasets →", _drill_kpi_all_datasets),
+        "Use Cases": ("Open use cases →", _drill_kpi_use_cases),
+        "Validation Ready": ("View ready RIDs →", _drill_kpi_validation_ready),
+        "ETL Pass Rate": ("View ETL passed →", _drill_kpi_etl_passed),
+        "Critical": ("View critical →", _drill_kpi_critical),
+        "Blocked": ("View blocked →", _drill_kpi_blocked),
+    }
+    if interactive:
+        executive_stat_grid_interactive(
+            specs, HERO_KPI_HELP, drill_links, columns=3,
+        )
+    else:
+        executive_stat_grid(specs, HERO_KPI_HELP, columns=3)
 
 
 def _render_cdo_hero(df, kpis: dict, cfg: dict) -> None:
@@ -399,69 +545,146 @@ def _render_home_hero(kpis: dict, cfg: dict) -> None:
     _render_cdo_hero(pd.DataFrame(), kpis, cfg)
 
 
-def _sidebar(df) -> str:
+def _sidebar() -> str:
     with st.sidebar:
-        st.caption("AT&T · Air Traffic Control Tower")
-        st.markdown("### CDO Command")
-        st.divider()
-
-        st.radio(
-            "Navigate",
+        st.markdown(
+            '<div class="sidebar-brand">'
+            '<p class="sidebar-eyebrow">AT&amp;T</p>'
+            '<p class="sidebar-title">Air Traffic Control</p>'
+            '<p class="sidebar-sub">Leadership Insight Dashboard</p>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+        st.markdown('<p class="sidebar-nav-label">Navigate</p>', unsafe_allow_html=True)
+        st.selectbox(
+            "View",
             options=NAV_KEYS,
             format_func=lambda k: NAV_LABELS[k],
             key="nav_page",
             label_visibility="collapsed",
             on_change=_on_nav_change,
         )
-
         st.divider()
-        st.markdown("### Scope")
-        st.multiselect(
-            "Project",
-            sorted(df["project_name"].dropna().unique().tolist()),
-            key="filter_projects",
-        )
-        st.multiselect(
-            "Project Type",
-            sorted(df["project_type"].dropna().unique().tolist()),
-            key="filter_types",
-        )
-        st.multiselect(
-            "Health",
-            sorted(df["overall_health_bucket"].dropna().unique().tolist()),
-            key="filter_health",
-        )
-        st.multiselect(
-            "ETL Status",
-            sorted(df["etl_latest_status"].dropna().unique().tolist()),
-            key="filter_etl",
-        )
-        if "use_case_name" in df.columns:
-            st.multiselect(
-                "Use Case",
-                sorted(df["use_case_name"].dropna().unique().tolist()),
-                key="filter_use_cases",
-            )
-        if "migration_wave" in df.columns:
-            st.multiselect(
-                "Migration Wave",
-                sorted(df["migration_wave"].dropna().unique().tolist()),
-                key="filter_waves",
-            )
-        if "migration_stage" in df.columns:
-            st.multiselect(
-                "Migration Stage",
-                sorted(df["migration_stage"].dropna().unique().tolist()),
-                key="filter_stages",
-            )
-        st.button("Clear filters", use_container_width=True, on_click=_clear_filters)
-        if st.button("Refresh data", use_container_width=True):
-            _load_all.clear()
-        st.divider()
+        st.markdown('<p class="sidebar-nav-label">Quick links</p>', unsafe_allow_html=True)
         if DASHBOARD_URL:
             st.link_button("AI/BI Dashboard", DASHBOARD_URL, use_container_width=True)
+        if GENIE_SPACE_ID and DATABRICKS_HOST:
+            st.link_button(
+                "Genie workspace",
+                f"{DATABRICKS_HOST}/genie/rooms/{GENIE_SPACE_ID}",
+                use_container_width=True,
+            )
 
     return st.session_state.nav_page
+
+
+def _executive_summary_page(raw, df, kpis: dict, cfg: dict) -> None:
+    """Leadership one-pager — full-width insights, Genie at the bottom."""
+    posture, tone, posture_note = _cdo_posture(kpis)
+    refreshed = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+    scope_filter_bar(raw, on_clear=_clear_filters, on_refresh=_refresh_data)
+    _filter_banner(key_suffix="summary")
+
+    with st.container(border=True):
+        head_main, head_side = st.columns([2.5, 1], gap="medium", vertical_alignment="top")
+        with head_main:
+            st.markdown(
+                f'<div class="summary-hero-band">'
+                f'<p class="page-eyebrow">AT&amp;T · AIR TRAFFIC CONTROL TOWER · LEADERSHIP INSIGHT</p>'
+                f'<p class="page-title">Executive Summary</p>'
+                f'<p class="page-sub">Migration posture, validation readiness, and prioritized actions '
+                f'for steering committee review.</p>'
+                f'<p class="one-pager-meta">{escape(cfg["fqn"])} · Refreshed {refreshed}</p>'
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+        with head_side:
+            st.markdown(
+                f'<div class="summary-hero-side">'
+                f'<div class="hero-actions">'
+                f'<span class="posture-pill {tone}">{escape(posture)}</span>'
+                f'<p class="posture-note">{escape(posture_note)}</p>'
+                f"</div></div>",
+                unsafe_allow_html=True,
+            )
+            st.button(
+                "Ask Genie",
+                key="btn_ask_genie",
+                type="primary",
+                use_container_width=True,
+                on_click=_jump_to_genie,
+            )
+        _render_hero_stat_row(kpis, interactive=True)
+
+    with section("Leadership narrative"):
+        with panel():
+            st.markdown(
+                f'<p class="exec-narrative">{_cdo_narrative(df, kpis)}</p>',
+                unsafe_allow_html=True,
+            )
+
+    with section("Signals"):
+        signal_grid(leadership_highlights(df)[:3], columns=3)
+
+    with section("Portfolio visuals"):
+        st.markdown('<div class="portfolio-visuals-grid" aria-hidden="true"></div>', unsafe_allow_html=True)
+        c1, c2, c3 = st.columns(3, gap="small")
+        with c1:
+            chart_panel(
+                chart_health_distribution(df),
+                "Health distribution",
+                CHART_HELP["Health Distribution"],
+                chart_key="summary_health_donut",
+                on_select=lambda label: _explore_label(label, from_render=True),
+                equal_height=True,
+            )
+        with c2:
+            chart_panel(
+                chart_use_case_readiness(df),
+                "Use case readiness",
+                CHART_HELP["Use Case Readiness"],
+                chart_key="summary_uc_bar",
+                on_select=lambda label: _explore_label(label, from_render=True),
+                equal_height=True,
+            )
+        with c3:
+            chart_panel(
+                chart_migration_funnel(df),
+                "Migration funnel",
+                CHART_HELP["Migration Funnel"],
+                chart_key="summary_funnel_bar",
+                on_select=lambda label: _explore_label(label, from_render=True),
+                equal_height=True,
+            )
+
+    with section("Priority actions"):
+        with panel():
+            actions = _priority_actions(df, limit=8)
+            if actions.empty:
+                st.success("No critical items in scope — portfolio validation posture is stable.")
+            else:
+                rename = {
+                    "risk_priority": "Priority",
+                    "project_name": "Project",
+                    "dataset_name": "Dataset",
+                    "etl_failed_days": "Failed days",
+                    "ownership": "Owner",
+                    "leadership_insight": "Leadership insight",
+                }
+                display = actions.rename(columns={k: v for k, v in rename.items() if k in actions.columns})
+                st.dataframe(display, use_container_width=True, hide_index=True, height=280)
+
+    with section("Ask Genie"):
+        st.markdown('<div class="ask-genie-scroll-anchor" aria-hidden="true"></div>', unsafe_allow_html=True)
+        render_genie_chat(
+            variant="footer",
+            key_prefix="summary_genie_",
+            auto_briefing=True,
+            portfolio_df=df,
+        )
+
+    _maybe_scroll_to_genie()
 
 
 def _home_page(df, kpis, cfg) -> None:
@@ -744,7 +967,6 @@ def _risk_actions(df, kpis) -> None:
     at_risk = df[pd.to_numeric(df["is_at_risk"], errors="coerce").fillna(0) == 1].copy()
 
     with section("Risk Summary"):
-        _filter_banner()
         with panel():
             metrics_row([
                 ("Datasets At Risk", str(len(at_risk)), KPI_HELP["Datasets At Risk"]),
@@ -785,13 +1007,17 @@ def _risk_actions(df, kpis) -> None:
             )
 
 
-def _filter_banner() -> None:
+def _filter_banner(*, key_suffix: str = "default") -> None:
     hint = (st.session_state.get("filter_hint") or "").strip()
     if hint:
         c1, c2 = st.columns([5, 1], gap="small")
         c1.info(hint)
-        if c2.button("Clear", key="clear_drill_filter", use_container_width=True, on_click=_clear_drill_filter):
-            pass
+        c2.button(
+            "Clear",
+            key=f"clear_drill_filter_{key_suffix}",
+            use_container_width=True,
+            on_click=_clear_drill_filter,
+        )
 
 
 def _dataset_explorer(df) -> None:
@@ -801,7 +1027,6 @@ def _dataset_explorer(df) -> None:
         "Search by dataset name, project, RID, Databricks table, or owning team.",
     )
     with section("Search"):
-        _filter_banner()
         with panel():
             st.text_input(
                 "Search datasets",
@@ -889,13 +1114,20 @@ def main() -> None:
         st.info("Deploy SQL objects first (`python3 deploy.py --env <env>`).")
         return
 
-    page = _sidebar(raw)
+    page = _sidebar()
     use_drill = page in ("explorer", "risk")
     df = _filter_df(raw, apply_drill=use_drill)
     kpis = compute_kpis(df)
     cfg = _settings()
 
-    if page == "home":
+    if page not in ("summary", "launch"):
+        _render_back_nav()
+        scope_filter_bar(raw, on_clear=_clear_filters, on_refresh=_refresh_data)
+        _filter_banner(key_suffix=page)
+
+    if page == "summary":
+        _executive_summary_page(raw, df, kpis, cfg)
+    elif page == "home":
         _home_page(df, kpis, cfg)
     elif page == "usecase":
         _use_case_command_center(df, kpis)

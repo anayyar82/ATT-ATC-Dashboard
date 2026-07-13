@@ -49,6 +49,21 @@ CHART_HELP = {
     "ETL Status Mix": "Distribution of latest ETL outcomes. Hover segments for count and share. FAILED drives P1 alerts.",
     "ARC Status Mix": "Downstream ARC validation outcomes. 'Not Tested' indicates ETL-only coverage.",
     "Health by Project": "Stacked count of Critical, Needs Attention, and Healthy datasets per project.",
+    "Health Distribution": (
+        "Portfolio-wide health mix across all RIDs in scope. "
+        "Center shows total datasets and healthy share. "
+        "Hover each slice for project count, critical RIDs, and leadership context."
+    ),
+    "Use Case Readiness": (
+        "Validation-ready vs pending RIDs by business use case. "
+        "Green = cutover-eligible (ETL passed, ARC passed when required). "
+        "Hover for readiness %, blocked count, and program details."
+    ),
+    "Migration Funnel": (
+        "RID progression through migration stages from Identified → Validated. "
+        "Bar height = RIDs at each stage; hover for stage definition, "
+        "portfolio share, and conversion from the prior stage."
+    ),
     "Avg ETL Pass %": "Mean ETL pass rate across all datasets in each project (test-day window).",
     "Cumulative Failed Days": "Sum of ETL failed test days by project — chronic quality pain indicator.",
     "Test Coverage Mix": "ETL Only vs ETL + ARC coverage across the portfolio.",
@@ -58,10 +73,11 @@ CHART_HELP = {
 
 CHART_HEIGHT = 420
 PIE_HEIGHT = 400
+EXEC_CHART_HEIGHT = 440
 
 STATUS_COLORS = {
-    "PASSED": "#6ef7a8",
-    "WARNING": "#f4c542",
-    "FAILED": "#ff6b6b",
-    "Not Tested": "#5bc0ff",
+    "PASSED": "#059669",
+    "WARNING": "#d97706",
+    "FAILED": "#dc2626",
+    "Not Tested": "#0077b3",
 }

@@ -75,6 +75,20 @@ targets:
       dashboard_parent_path: /Workspace/Users/ankur.nayyar@databricks.com/ATC-Dashboard
       dashboard_id: "01f1755d4757194dabc049cceff64f05"
 
+  azure:
+    mode: development
+    workspace:
+      host: https://adb-984752964297111.11.azuredatabricks.net
+      profile: azure
+    variables:
+      target_catalog: users
+      target_schema: ankur_nayyar
+      sql_warehouse_id: "148ccb90800933a1"
+      workspace_id: "984752964297111"
+      alert_recipient: ankur.nayyar@databricks.com
+      dashboard_parent_path: /Workspace/Users/ankur.nayyar@databricks.com/ATC-Dashboard
+      dashboard_id: ""
+
   new-env:
     mode: production
     workspace:

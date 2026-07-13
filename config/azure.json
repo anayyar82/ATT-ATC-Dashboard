@@ -1,0 +1,56 @@
+{
+  "environment": "azure",
+  "databricks": {
+    "profile": "azure",
+    "host": "https://adb-984752964297111.11.azuredatabricks.net",
+    "workspace_id": "984752964297111",
+    "warehouse_id": "148ccb90800933a1"
+  },
+  "unity_catalog": {
+    "catalog": "users",
+    "schema": "ankur_nayyar"
+  },
+  "dashboard": {
+    "name": "ATC Data Quality \u2014 Leadership Dashboard",
+    "parent_path": "/Workspace/Users/ankur.nayyar@databricks.com/ATC-Dashboard",
+    "embed_credentials": true,
+    "dashboard_id": "01f1797e14421a329a1cb3f9812dff5e",
+    "published_url": "https://adb-984752964297111.11.azuredatabricks.net/dashboardsv3/01f1797e14421a329a1cb3f9812dff5e/published?o=984752964297111"
+  },
+  "objects": {
+    "table": "dataset_quality_metrics",
+    "views": {
+      "dashboard": "v_dataset_quality_dashboard",
+      "executive_summary": "v_leadership_executive_summary",
+      "project_health": "v_leadership_project_health",
+      "risk_register": "v_leadership_risk_register",
+      "status_distribution": "v_leadership_status_distribution",
+      "use_case_progress": "v_leadership_use_case_progress",
+      "migration_funnel": "v_leadership_migration_funnel",
+      "rid_journey": "v_leadership_rid_journey",
+      "alert_digest": "v_leadership_alert_digest"
+    }
+  },
+  "alerts": {
+    "recipient": "ankur.nayyar@databricks.com",
+    "parent_path": "/Workspace/Users/ankur.nayyar@databricks.com/ATC-Dashboard",
+    "schedule": {
+      "quartz_cron_schedule": "0 0 8 * * ?",
+      "timezone_id": "America/Los_Angeles",
+      "pause_status": "UNPAUSED"
+    },
+    "ids": {
+      "critical": "3838281657960998",
+      "warning": "3838281657961004",
+      "success": "3838281657961005"
+    }
+  },
+  "app": {
+    "name": "atc-quality-leadership",
+    "resource_key": "atc_leadership_app",
+    "description": "ATC Data Quality Leadership Streamlit app"
+  },
+  "genie": {
+    "space_id": "01f1797ea968171b8a01dfbae519db92"
+  }
+}

@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from html import escape
 from typing import Callable, Iterator
 
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -48,15 +49,205 @@ def panel() -> Iterator[None]:
         yield
 
 
-def metrics_row(specs: list[tuple[str, str, str]], *, columns: int = 4) -> None:
-    """Render KPI metrics in aligned rows."""
-    for start in range(0, len(specs), columns):
-        cols = st.columns(columns, gap="medium")
-        for col, (label, value, help_text) in zip(cols, specs[start : start + columns]):
+def metrics_row(specs: list[tuple[str, str, str]], *, columns: int = 3) -> None:
+    """Render KPI metrics in aligned rows (max 3 per row for readable headers)."""
+    per_row = min(columns, 3)
+    for start in range(0, len(specs), per_row):
+        cols = st.columns(per_row, gap="medium")
+        for col, (label, value, help_text) in zip(cols, specs[start : start + per_row]):
             col.metric(label, value, help=help_text or None)
 
 
+def executive_stat_grid(
+    specs: list[tuple[str, str, str]],
+    help_map: dict[str, str],
+    *,
+    columns: int = 3,
+    accent_classes: list[str] | None = None,
+) -> None:
+    """CSS grid stat cards — equal height and aligned columns."""
+    accents = accent_classes or ["info", "purple", "ok", "ok", "crit", "warn"]
+    cards: list[str] = []
+    for idx, (label, value, subtitle) in enumerate(specs):
+        accent = accents[idx] if idx < len(accents) else "info"
+        tip = help_map.get(label, "")
+        tip_html = (
+            f'<span class="exec-stat-tip" data-tip="{escape(tip)}">'
+            f'<span class="exec-stat-tip-icon" aria-hidden="true">i</span></span>'
+            if tip else ""
+        )
+        cards.append(
+            f'<div class="exec-stat-card {accent}">'
+            f'<div class="exec-stat-label-row">'
+            f'<span class="exec-stat-label">{escape(label)}</span>'
+            f"{tip_html}"
+            f"</div>"
+            f'<div class="exec-stat-value">{escape(value)}</div>'
+            f'<div class="exec-stat-sub">{escape(subtitle)}</div>'
+            f"</div>"
+        )
+    st.markdown(
+        f'<div class="exec-stat-grid cols-{columns}">{"".join(cards)}</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def executive_stat_grid_interactive(
+    specs: list[tuple[str, str, str]],
+    help_map: dict[str, str],
+    drill_links: dict[str, tuple[str, Callable[[], None]]],
+    *,
+    columns: int = 3,
+    accent_classes: list[str] | None = None,
+) -> None:
+    """Stat cards with per-card drill-down buttons into Explorer or related views."""
+    accents = accent_classes or ["info", "purple", "ok", "ok", "crit", "warn"]
+    for start in range(0, len(specs), columns):
+        cols = st.columns(columns, gap="medium")
+        batch = specs[start : start + columns]
+        for idx, (col, (label, value, subtitle)) in enumerate(zip(cols, batch)):
+            global_idx = start + idx
+            accent = accents[global_idx] if global_idx < len(accents) else "info"
+            tip = help_map.get(label, "")
+            tip_html = (
+                f'<span class="exec-stat-tip" data-tip="{escape(tip)}">'
+                f'<span class="exec-stat-tip-icon" aria-hidden="true">i</span></span>'
+                if tip
+                else ""
+            )
+            with col:
+                st.markdown(
+                    f'<div class="exec-stat-card-wrap">'
+                    f'<div class="exec-stat-card {accent}">'
+                    f'<div class="exec-stat-label-row">'
+                    f'<span class="exec-stat-label">{escape(label)}</span>'
+                    f"{tip_html}"
+                    f"</div>"
+                    f'<div class="exec-stat-value">{escape(value)}</div>'
+                    f'<div class="exec-stat-sub">{escape(subtitle)}</div>'
+                    f"</div></div>",
+                    unsafe_allow_html=True,
+                )
+                if label in drill_links:
+                    btn_label, callback = drill_links[label]
+                    st.button(
+                        btn_label,
+                        key=f"kpi_drill_{label.replace(' ', '_').lower()}",
+                        use_container_width=True,
+                        on_click=callback,
+                    )
+
+
+def _active_filter_count() -> int:
+    keys = (
+        "filter_projects",
+        "filter_use_cases",
+        "filter_health",
+        "filter_waves",
+        "filter_etl",
+        "filter_types",
+        "filter_stages",
+    )
+    return sum(1 for key in keys if st.session_state.get(key))
+
+
+def scope_filter_bar(
+    df: pd.DataFrame,
+    *,
+    on_clear: Callable[[], None] | None = None,
+    on_refresh: Callable[[], None] | None = None,
+) -> None:
+    """Horizontal leadership filters with header action buttons."""
+    active = _active_filter_count()
+    chip = (
+        f'<span class="filter-active-chip">{active} active</span>'
+        if active
+        else '<span class="filter-active-chip muted">All data</span>'
+    )
+
+    st.markdown('<p class="filter-bar-anchor" aria-hidden="true"></p>', unsafe_allow_html=True)
+    with st.container(border=True):
+        hdr, btn_reset, btn_refresh = st.columns([5.2, 1.15, 1.15], gap="small")
+        with hdr:
+            st.markdown(
+                f'<div class="filter-bar-header">'
+                f'<p class="filter-bar-label">Portfolio scope {chip}</p>'
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+        with btn_reset:
+            st.button(
+                "Reset filters",
+                key="filter_bar_clear",
+                type="secondary",
+                use_container_width=True,
+                on_click=on_clear,
+            )
+        with btn_refresh:
+            st.button(
+                "Refresh data",
+                key="filter_bar_refresh",
+                type="primary",
+                use_container_width=True,
+                on_click=on_refresh,
+            )
+
+        c1, c2, c3, c4, c5 = st.columns(5, gap="medium")
+
+        def _field(col, label: str, render_fn) -> None:
+            with col:
+                st.markdown(f'<p class="filter-field-label">{escape(label)}</p>', unsafe_allow_html=True)
+                render_fn()
+
+        _field(c1, "Project", lambda: st.multiselect(
+            "Project",
+            sorted(df["project_name"].dropna().unique().tolist()),
+            key="filter_projects",
+            placeholder="All projects",
+            label_visibility="collapsed",
+        ))
+        if "use_case_name" in df.columns:
+            _field(c2, "Use case", lambda: st.multiselect(
+                "Use case",
+                sorted(df["use_case_name"].dropna().unique().tolist()),
+                key="filter_use_cases",
+                placeholder="All use cases",
+                label_visibility="collapsed",
+            ))
+        else:
+            with c2:
+                st.markdown('<p class="filter-field-label">Use case</p>', unsafe_allow_html=True)
+                st.markdown('<p class="filter-field-empty">Not available</p>', unsafe_allow_html=True)
+        _field(c3, "Health", lambda: st.multiselect(
+            "Health",
+            sorted(df["overall_health_bucket"].dropna().unique().tolist()),
+            key="filter_health",
+            placeholder="All health",
+            label_visibility="collapsed",
+        ))
+        if "migration_wave" in df.columns:
+            _field(c4, "Wave", lambda: st.multiselect(
+                "Wave",
+                sorted(df["migration_wave"].dropna().unique().tolist()),
+                key="filter_waves",
+                placeholder="All waves",
+                label_visibility="collapsed",
+            ))
+        else:
+            with c4:
+                st.markdown('<p class="filter-field-label">Wave</p>', unsafe_allow_html=True)
+                st.markdown('<p class="filter-field-empty">Not available</p>', unsafe_allow_html=True)
+        _field(c5, "ETL status", lambda: st.multiselect(
+            "ETL status",
+            sorted(df["etl_latest_status"].dropna().unique().tolist()),
+            key="filter_etl",
+            placeholder="All statuses",
+            label_visibility="collapsed",
+        ))
+
+
 NAV_DESTINATIONS = [
+    ("summary", "Executive Summary", "One-page CDO briefing with inline Genie Q&A."),
     ("usecase", "Use Case Command Center", "Migration progress by business program and wave."),
     ("pulse", "Executive Pulse", "ETL and ARC quality trends across the portfolio."),
     ("risk", "Risk & Actions", "Prioritized failures, blockers, and remediation guidance."),
@@ -115,12 +306,19 @@ def chart_panel(
     *,
     chart_key: str | None = None,
     on_select: Callable[[str], None] | None = None,
+    equal_height: bool = False,
+    explore_hint: bool = True,
 ) -> None:
     """Aligned chart inside a bordered panel; click segment or use quick explore."""
+    marker_class = "chart-panel-marker equal" if equal_height else "chart-panel-marker"
+    st.markdown(f'<p class="{marker_class}" aria-hidden="true"></p>', unsafe_allow_html=True)
     with st.container(border=True):
-        st.markdown(f'<p class="panel-title">{escape(title)}</p>', unsafe_allow_html=True)
+        hint = " · Click a segment to explore" if explore_hint and on_select else ""
         st.markdown(
-            f'<p class="panel-desc">{escape(description)} · Hover for details · Click a segment to explore</p>',
+            f'<div class="chart-panel-header">'
+            f'<p class="panel-title">{escape(title)}</p>'
+            f'<p class="panel-desc">{escape(description)}{hint}</p>'
+            f"</div>",
             unsafe_allow_html=True,
         )
 
@@ -129,6 +327,7 @@ def chart_panel(
             plot_kwargs: dict = {
                 "use_container_width": True,
                 "config": PLOTLY_CONFIG,
+                "theme": None,
                 "on_select": "rerun",
                 "selection_mode": "points",
                 "key": chart_key,
@@ -160,28 +359,28 @@ def chart_panel(
                     "Quick explore",
                     ["— Select to explore —"] + options,
                     key=pick_key,
-                    label_visibility="visible",
+                    label_visibility="collapsed",
                     on_change=_pick_explore,
                 )
         else:
-            st.plotly_chart(fig, use_container_width=True, config=PLOTLY_CONFIG)
+            st.plotly_chart(fig, use_container_width=True, config=PLOTLY_CONFIG, theme=None)
 
 
 def signal_grid(items: list[dict], *, columns: int = 3) -> None:
-    """Tone-colored signal cards in a uniform grid."""
+    """Tone-colored signal cards in a uniform CSS grid."""
     if not items:
         return
     tone_class = {"crit": "crit", "warn": "warn", "info": "info", "ok": "ok"}
-    row_items = items[:columns]
-    cols = st.columns(columns, gap="small")
-    for col, item in zip(cols, row_items):
+    cards = []
+    for item in items[:columns]:
         css = tone_class.get(item.get("tone", ""), "info")
-        col.markdown(
+        cards.append(
             f'<div class="signal-card {css}">'
             f'<p class="sig-title">{escape(item["title"])}</p>'
             f'<p class="sig-body">{escape(item["body"])}</p>'
-            f"</div>",
-            unsafe_allow_html=True,
+            f"</div>"
         )
-    for col in cols[len(row_items) :]:
-        col.markdown('<div class="signal-card spacer" aria-hidden="true">&nbsp;</div>', unsafe_allow_html=True)
+    st.markdown(
+        f'<div class="signal-grid cols-{columns}">{"".join(cards)}</div>',
+        unsafe_allow_html=True,
+    )

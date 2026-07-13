@@ -68,7 +68,7 @@ def deploy_app(config: dict, env: str, *, skip_bundle_run: bool = False) -> dict
     print(f"Rendered {APP_YAML}")
 
     profile = config["databricks"]["profile"]
-    target = env if env in ("dev", "new-env") else "dev"
+    target = env if env in ("dev", "new-env", "azure") else "dev"
 
     run(["databricks", "bundle", "validate", "-t", target, "--profile", profile])
     run(["databricks", "bundle", "deploy", "-t", target, "--profile", profile])
@@ -90,6 +90,14 @@ def deploy_app(config: dict, env: str, *, skip_bundle_run: bool = False) -> dict
             profile,
         ]
     )
+
+    grant_script = ROOT / "scripts" / "grant_app_permissions.py"
+    if grant_script.exists():
+        print("\nGranting app service principal permissions…")
+        subprocess.run(
+            [sys.executable, str(grant_script), "--env", env],
+            check=False,
+        )
 
     host = config["databricks"]["host"].rstrip("/")
     return {

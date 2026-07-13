@@ -6,10 +6,17 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 
-from kpi_tooltips import CHART_HEIGHT, PIE_HEIGHT, STATUS_COLORS
+from kpi_tooltips import CHART_HEIGHT, EXEC_CHART_HEIGHT, PIE_HEIGHT, STATUS_COLORS
 from theme import COLORS, HEALTH_COLORS, PLOTLY_TEMPLATE
 
 CLICK_HINT = "<br><i>Click segment or use Quick explore below →</i>"
+
+
+def _theme_layout(**overrides) -> dict:
+    """Plotly layout defaults without figure title (panels provide their own)."""
+    layout = {k: v for k, v in PLOTLY_TEMPLATE["layout"].items() if k != "title"}
+    layout.update(overrides)
+    return layout
 
 
 def _num(series: pd.Series) -> pd.Series:
@@ -44,21 +51,81 @@ def _slice_summary(df: pd.DataFrame, mask: pd.Series, *, limit: int = 2) -> str:
 
 def _base_layout(fig: go.Figure, *, height: int = CHART_HEIGHT) -> go.Figure:
     fig.update_layout(
-        **PLOTLY_TEMPLATE["layout"],
-        height=height,
+        **_theme_layout(height=height),
         hoverlabel=dict(
-            bgcolor="#1a221a",
-            bordercolor="#6ef7a8",
-            font=dict(color="#e8f5e9", size=13),
+            bgcolor="#ffffff",
+            bordercolor=COLORS["accent"],
+            font=dict(color=COLORS["text"], size=13),
             align="left",
         ),
         hovermode="closest",
         uniformtext_minsize=10,
         uniformtext_mode="hide",
     )
-    fig.update_xaxes(automargin=True, tickangle=-20)
-    fig.update_yaxes(automargin=True)
+    fig.update_xaxes(automargin=True, tickangle=-20, title_text=None)
+    fig.update_yaxes(automargin=True, title_text=None)
     return fig
+
+
+def _exec_layout(fig: go.Figure, *, height: int = EXEC_CHART_HEIGHT) -> go.Figure:
+    """Executive chart polish — no duplicate titles, tuned for 3-column panels."""
+    fig = _base_layout(fig, height=height)
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor=COLORS["bg_card"],
+        font=dict(color=COLORS["text"], size=12),
+        legend=dict(
+            bgcolor="rgba(0,0,0,0)",
+            font=dict(color=COLORS["text_secondary"], size=11),
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            x=0,
+            xanchor="left",
+        ),
+    )
+    return fig
+
+
+def _empty_chart(message: str = "No data in current filter scope") -> go.Figure:
+    fig = go.Figure()
+    fig.add_annotation(
+        text=message,
+        xref="paper",
+        yref="paper",
+        x=0.5,
+        y=0.5,
+        showarrow=False,
+        font=dict(size=14, color=COLORS["text_muted"]),
+    )
+    fig.update_layout(
+        **_theme_layout(height=EXEC_CHART_HEIGHT),
+        xaxis=dict(visible=False),
+        yaxis=dict(visible=False),
+    )
+    return fig
+
+
+def _bucket_detail(df: pd.DataFrame, mask: pd.Series) -> str:
+    sub = df[mask]
+    if sub.empty:
+        return "No datasets in this segment"
+    lines = [
+        f"Projects: {sub['project_name'].nunique()}",
+        f"Use cases: {sub['use_case_name'].nunique()}" if "use_case_name" in sub.columns else "",
+        f"Critical RIDs: {int(_num(sub['is_critical']).sum())}" if "is_critical" in sub.columns else "",
+        f"Blocked: {int(_num(sub['is_blocked']).sum())}" if "is_blocked" in sub.columns else "",
+        f"At risk: {int(_num(sub['is_at_risk']).sum())}" if "is_at_risk" in sub.columns else "",
+    ]
+    if "project_name" in sub.columns:
+        top_proj = sub["project_name"].value_counts()
+        if not top_proj.empty:
+            lines.append(f"Top project: {top_proj.index[0]} ({int(top_proj.iloc[0])} RIDs)")
+    if "etl_pass_rate_pct" in sub.columns:
+        lines.append(f"Avg ETL pass: {_num(sub['etl_pass_rate_pct']).mean():.1f}%")
+    if "ownership" in sub.columns and sub["ownership"].notna().any():
+        lines.append(f"Top owner: {sub['ownership'].value_counts().index[0]}")
+    return "<br>".join(line for line in lines if line)
 
 
 def donut_status(df: pd.DataFrame, column: str, title: str) -> go.Figure:
@@ -78,10 +145,10 @@ def donut_status(df: pd.DataFrame, column: str, title: str) -> go.Figure:
                 labels=counts["Status"],
                 values=counts["Count"],
                 hole=0.58,
-                marker=dict(colors=colors, line=dict(color="#0a0e0a", width=2)),
+                marker=dict(colors=colors, line=dict(color="#ffffff", width=2)),
                 textinfo="label+percent",
                 textposition="outside",
-                textfont=dict(size=11, color="#e8f5e9"),
+                textfont=dict(size=11, color=COLORS["text"]),
                 customdata=hover_detail,
                 hovertemplate=(
                     "<b>%{label}</b><br>"
@@ -495,65 +562,290 @@ def figure_explore_options(fig: go.Figure, *, limit: int = 8) -> list[str]:
 STAGE_COLORS = {
     "Identified": COLORS["purple"],
     "Transformed": COLORS["blue"],
-    "Ingested": COLORS["text_muted"],
+    "Ingested": "#5a6f8a",
     "Validation In Progress": COLORS["amber"],
-    "Validated": COLORS["accent"],
+    "Validated": COLORS["green"],
 }
 
+STAGE_DESCRIPTIONS = {
+    "Identified": "RID registered in the migration inventory and scoped for cutover.",
+    "Transformed": "Palantir asset mapped to the target Databricks pipeline design.",
+    "Ingested": "Data landing in Databricks — ingestion path is active.",
+    "Validation In Progress": "ETL/ARC tests running — not yet cutover-eligible.",
+    "Validated": "Migration stage complete — validation gate passed for cutover.",
+}
 
-def bar_use_case_progress(df: pd.DataFrame) -> go.Figure:
-    if df.empty or "use_case_name" not in df.columns:
-        return go.Figure()
-    summary = (
-        df.groupby("use_case_name", as_index=False)
-        .agg(
-            total=("dataset_rid", "count"),
-            ready=("is_validation_ready", lambda s: int(_num(s).sum())),
-        )
+STAGE_ORDER = ["Identified", "Transformed", "Ingested", "Validation In Progress", "Validated"]
+
+
+def chart_health_distribution(df: pd.DataFrame) -> go.Figure:
+    """Executive donut — portfolio health with center KPI and rich hovers."""
+    if df.empty or "overall_health_bucket" not in df.columns:
+        return _empty_chart()
+
+    col_series = df["overall_health_bucket"].fillna("Unknown")
+    counts = col_series.value_counts().reset_index()
+    counts.columns = ["Status", "Count"]
+    order = ["Critical", "Needs Attention", "Healthy", "Unknown"]
+    counts["Status"] = pd.Categorical(counts["Status"], categories=order, ordered=True)
+    counts = counts.sort_values("Status").dropna(subset=["Status"])
+
+    total = int(counts["Count"].sum())
+    healthy_rows = counts[counts["Status"].astype(str) == "Healthy"]
+    healthy = int(healthy_rows["Count"].sum()) if not healthy_rows.empty else 0
+    healthy_pct = healthy / total * 100 if total else 0
+
+    colors = [HEALTH_COLORS.get(s, COLORS["text_muted"]) for s in counts["Status"]]
+    hover_detail = [
+        _bucket_detail(df, col_series == status) + CLICK_HINT
+        for status in counts["Status"]
+    ]
+    pull = [0.06 if s == "Critical" else 0.02 if s == "Needs Attention" else 0 for s in counts["Status"]]
+
+    fig = go.Figure(
+        data=[
+            go.Pie(
+                labels=counts["Status"],
+                values=counts["Count"],
+                hole=0.62,
+                pull=pull,
+                marker=dict(colors=colors, line=dict(color="#ffffff", width=2)),
+                textinfo="percent",
+                textposition="inside",
+                textfont=dict(size=11, color="#ffffff"),
+                customdata=hover_detail,
+                hovertemplate=(
+                    "<b>%{label}</b><br>"
+                    "RIDs: %{value} · Share: %{percent}<br>"
+                    f"Portfolio total: {total}<br>"
+                    "%{customdata}"
+                    "<extra></extra>"
+                ),
+            )
+        ]
     )
+    fig.add_annotation(
+        text=f"<b>{total}</b><br><span style='font-size:11px'>RIDs</span>",
+        x=0.5,
+        y=0.54,
+        font=dict(size=22, color=COLORS["text"]),
+        showarrow=False,
+    )
+    fig.add_annotation(
+        text=f"<span style='color:{COLORS['green']}'>{healthy_pct:.0f}%</span> healthy",
+        x=0.5,
+        y=0.38,
+        font=dict(size=12, color=COLORS["text_muted"]),
+        showarrow=False,
+    )
+    fig.update_layout(
+        showlegend=True,
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.08,
+            x=0.5,
+            xanchor="center",
+            font=dict(size=10, color=COLORS["text_secondary"]),
+        ),
+        margin=dict(t=20, b=70, l=8, r=8),
+    )
+    return _exec_layout(fig, height=EXEC_CHART_HEIGHT)
+
+
+def chart_use_case_readiness(df: pd.DataFrame) -> go.Figure:
+    """Horizontal stacked readiness by use case with % labels and detail hovers."""
+    if df.empty or "use_case_name" not in df.columns:
+        return _empty_chart()
+
+    agg: dict = {
+        "total": ("dataset_rid", "count"),
+        "ready": ("is_validation_ready", lambda s: int(_num(s).sum())),
+    }
+    if "is_blocked" in df.columns:
+        agg["blocked"] = ("is_blocked", lambda s: int(_num(s).sum()))
+    if "is_critical" in df.columns:
+        agg["critical"] = ("is_critical", lambda s: int(_num(s).sum()))
+    if "migration_wave" in df.columns:
+        agg["wave"] = ("migration_wave", "first")
+
+    summary = df.groupby("use_case_name", as_index=False).agg(**agg)
     summary["pending"] = summary["total"] - summary["ready"]
-    summary = summary.sort_values("ready", ascending=True)
+    summary["ready_pct"] = (summary["ready"] / summary["total"] * 100).round(1)
+    summary = summary.sort_values("ready_pct", ascending=True)
+
+    hover_ready, hover_pending = [], []
+    for _, row in summary.iterrows():
+        mask = df["use_case_name"] == row["use_case_name"]
+        wave = row["wave"] if "wave" in summary.columns and pd.notna(row.get("wave")) else "—"
+        blocked = int(row["blocked"]) if "blocked" in summary.columns else 0
+        critical = int(row["critical"]) if "critical" in summary.columns else 0
+        projects = df.loc[mask, "project_name"].nunique() if "project_name" in df.columns else 0
+        detail = _bucket_detail(df, mask)
+        hover_ready.append(
+            f"<b>{row['use_case_name']}</b><br>"
+            f"Wave: {wave} · Projects: {projects}<br>"
+            f"Ready RIDs: {int(row['ready'])} of {int(row['total'])} ({row['ready_pct']:.1f}%)<br>"
+            f"Blocked: {blocked} · Critical: {critical}<br>"
+            f"{detail}{CLICK_HINT}"
+        )
+        hover_pending.append(
+            f"<b>{row['use_case_name']}</b><br>"
+            f"Wave: {wave} · Projects: {projects}<br>"
+            f"Pending RIDs: {int(row['pending'])} of {int(row['total'])}<br>"
+            f"Readiness gap: {100 - row['ready_pct']:.1f}% to cutover<br>"
+            f"Blocked: {blocked} · Critical: {critical}<br>"
+            f"{detail}{CLICK_HINT}"
+        )
+
     fig = go.Figure()
     fig.add_bar(
-        name="Validation Ready",
+        name="Validation ready",
         y=summary["use_case_name"],
         x=summary["ready"],
         orientation="h",
-        marker_color=COLORS["accent"],
-        customdata=summary["use_case_name"],
-        hovertemplate="<b>%{y}</b><br>Ready: %{x}<extra></extra>" + CLICK_HINT,
+        marker=dict(color=COLORS["green"], line=dict(width=0)),
+        text=[f"{p:.0f}%" if p >= 12 else "" for p in summary["ready_pct"]],
+        textposition="inside",
+        insidetextanchor="middle",
+        textfont=dict(color="#ffffff", size=10, family="Arial Black"),
+        customdata=hover_ready,
+        hovertemplate="%{customdata}<extra></extra>",
     )
     fig.add_bar(
-        name="Pending",
+        name="Pending validation",
         y=summary["use_case_name"],
         x=summary["pending"],
         orientation="h",
-        marker_color=COLORS["amber"],
-        customdata=summary["use_case_name"],
-        hovertemplate="<b>%{y}</b><br>Pending: %{x}<extra></extra>" + CLICK_HINT,
+        marker=dict(color=COLORS["amber"], line=dict(width=0)),
+        text=[str(int(p)) if p >= 3 else "" for p in summary["pending"]],
+        textposition="inside",
+        insidetextanchor="middle",
+        textfont=dict(color="#ffffff", size=10),
+        customdata=hover_pending,
+        hovertemplate="%{customdata}<extra></extra>",
     )
-    fig.update_layout(barmode="stack", title="Validation Readiness by Use Case")
-    return _base_layout(fig)
+    fig.update_layout(
+        barmode="stack",
+        bargap=0.32,
+        margin=dict(t=52, b=36, l=4, r=12),
+    )
+    fig = _exec_layout(fig, height=EXEC_CHART_HEIGHT)
+    fig.update_xaxes(
+        title=dict(text="Dataset RIDs", font=dict(size=11, color=COLORS["text_muted"])),
+        tickfont=dict(size=10, color=COLORS["text_secondary"]),
+        gridcolor="#e2e8f0",
+    )
+    fig.update_yaxes(
+        tickfont=dict(size=10, color=COLORS["text_secondary"]),
+        ticklabelstandoff=4,
+        automargin=True,
+    )
+    return fig
 
 
-def bar_migration_funnel(df: pd.DataFrame) -> go.Figure:
+def chart_migration_funnel(df: pd.DataFrame) -> go.Figure:
+    """Migration stage funnel with conversion rates and stage definitions."""
     if df.empty or "migration_stage" not in df.columns:
-        return go.Figure()
-    stage_order = ["Identified", "Transformed", "Ingested", "Validation In Progress", "Validated"]
-    counts = df["migration_stage"].value_counts().reindex(stage_order, fill_value=0).reset_index()
+        return _empty_chart()
+
+    counts = (
+        df["migration_stage"]
+        .value_counts()
+        .reindex(STAGE_ORDER, fill_value=0)
+        .reset_index()
+    )
     counts.columns = ["Stage", "Count"]
+    total = int(counts["Count"].sum())
+    if total == 0:
+        return _empty_chart("No migration stage data in scope")
+
+    counts["Share"] = (counts["Count"] / total * 100).round(1)
+    prev = None
+    conversions = []
+    for c in counts["Count"]:
+        if prev is None or prev == 0:
+            conversions.append(100.0)
+        else:
+            conversions.append(round(c / prev * 100, 1))
+        prev = c
+    counts["Conversion"] = conversions
+
     colors = [STAGE_COLORS.get(s, COLORS["purple"]) for s in counts["Stage"]]
+    hover_detail = []
+    for _, row in counts.iterrows():
+        mask = df["migration_stage"] == row["Stage"]
+        desc = STAGE_DESCRIPTIONS.get(row["Stage"], "")
+        hover_detail.append(
+            f"<b>{row['Stage']}</b><br>"
+            f"{desc}<br>"
+            f"RIDs: {int(row['Count'])} · {row['Share']:.1f}% of portfolio<br>"
+            f"Conversion from prior stage: {row['Conversion']:.1f}%<br>"
+            + _bucket_detail(df, mask)
+            + CLICK_HINT
+        )
+
     fig = go.Figure(
         go.Bar(
             x=counts["Stage"],
             y=counts["Count"],
-            marker_color=colors,
-            customdata=counts["Stage"],
-            hovertemplate="<b>%{x}</b><br>RIDs: %{y}<extra></extra>" + CLICK_HINT,
+            marker=dict(
+                color=colors,
+                line=dict(color="#ffffff", width=1),
+            ),
+            text=[
+                f"{int(row.Count)} RIDs<br>{row.Share:.0f}%"
+                for row in counts.itertuples()
+            ],
+            textposition="outside",
+            textfont=dict(size=11, color=COLORS["text_secondary"]),
+            customdata=hover_detail,
+            hovertemplate="%{customdata}<extra></extra>",
         )
     )
-    fig.update_layout(title="Migration Stage Funnel")
-    return _base_layout(fig)
+    validated = int(counts.loc[counts["Stage"] == "Validated", "Count"].sum())
+    fig.add_annotation(
+        text=f"<b>{validated / total * 100:.0f}%</b> validated",
+        xref="paper",
+        yref="paper",
+        x=0.98,
+        y=0.98,
+        xanchor="right",
+        yanchor="top",
+        showarrow=False,
+        font=dict(size=12, color=COLORS["green"]),
+        bgcolor="rgba(5,150,105,0.1)",
+        bordercolor="rgba(5,150,105,0.35)",
+        borderwidth=1,
+        borderpad=6,
+    )
+    fig.update_layout(
+        bargap=0.24,
+        margin=dict(t=44, b=72, l=44, r=16),
+    )
+    fig = _exec_layout(fig, height=EXEC_CHART_HEIGHT)
+    fig.update_xaxes(
+        tickangle=-28,
+        tickfont=dict(size=10),
+        automargin=True,
+    )
+    fig.update_yaxes(
+        title=dict(text="Dataset RIDs", font=dict(size=11, color=COLORS["text_muted"])),
+        tickfont=dict(size=10, color=COLORS["text_secondary"]),
+        gridcolor="#e2e8f0",
+        rangemode="tozero",
+    )
+    return fig
+
+
+def bar_use_case_progress(df: pd.DataFrame) -> go.Figure:
+    """Alias — executive-ready use case chart."""
+    return chart_use_case_readiness(df)
+
+
+def bar_migration_funnel(df: pd.DataFrame) -> go.Figure:
+    """Alias — executive-ready migration funnel."""
+    return chart_migration_funnel(df)
 
 
 def stacked_migration_by_use_case(df: pd.DataFrame) -> go.Figure:
